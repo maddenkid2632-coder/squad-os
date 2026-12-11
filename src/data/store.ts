@@ -49,10 +49,14 @@ export class SquadStore {
 	}
 
 	async init(): Promise<void> {
-		await Promise.all([this.loadBots(), this.loadTasks(), this.loadIndex()]);
-		await this.loadDays(this.dates.slice(-RECENT_DAYS));
-		this.loaded = true;
-		this.emit(new Set<DataKind>(['bots', 'chat', 'tasks']));
+		try {
+			await Promise.all([this.loadBots(), this.loadTasks(), this.loadIndex()]);
+			await this.loadDays(this.dates.slice(-RECENT_DAYS));
+		} finally {
+			// Even after an error, screens leave their loading state.
+			this.loaded = true;
+			this.emit(new Set<DataKind>(['bots', 'chat', 'tasks']));
+		}
 	}
 
 	destroy(): void {
@@ -316,6 +320,32 @@ export class SquadStore {
 			this.emit(new Set<DataKind>(['tasks']));
 			throw error;
 		}
+	}
+
+	get canWriteBots(): boolean {
+		return typeof this.source.setBotStatus === 'function';
+	}
+
+	async setBotStatus(bot: Bot, status: string): Promise<void> {
+		if (!this.source.setBotStatus) throw new Error('This data source is read-only');
+		if (bot.path) this.selfWrites.set(bot.path, Date.now());
+		const previous = bot.status;
+		bot.status = status;
+		this.emit(new Set<DataKind>(['bots']));
+		try {
+			await this.source.setBotStatus(bot, status);
+		} catch (error) {
+			bot.status = previous;
+			this.emit(new Set<DataKind>(['bots']));
+			throw error;
+		}
+	}
+
+	async createBot(name: string): Promise<string> {
+		if (!this.source.createBot) throw new Error('This data source is read-only');
+		const path = await this.source.createBot(name);
+		this.selfWrites.set(path, Date.now());
+		return path;
 	}
 
 	async addTask(title: string, owner: string, due: string | null): Promise<string> {

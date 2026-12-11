@@ -2,6 +2,8 @@
 // press. Uses touch events on phones (they keep flowing while the page
 // scrolls) and pointer events for a mouse, so it can be tested on desktop.
 
+import { isElement } from './dom';
+
 export interface DragState {
 	startX: number;
 	startY: number;
@@ -48,7 +50,7 @@ export function attachDrag(el: HTMLElement, opts: DragOptions): () => void {
 	const begin = (x: number, y: number, target: EventTarget | null) => {
 		tracking = true;
 		locked = false;
-		Object.assign(state, { startX: x, startY: y, x, y, dx: 0, dy: 0, vx: 0, vy: 0, target: target instanceof Element ? target : null });
+		Object.assign(state, { startX: x, startY: y, x, y, dx: 0, dy: 0, vx: 0, vy: 0, target: isElement(target) ? target : null });
 		lastT = performance.now();
 		lastX = x;
 		lastY = y;

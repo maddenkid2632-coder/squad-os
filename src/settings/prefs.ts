@@ -1,7 +1,7 @@
 // User preferences live in the vault note "Squad OS/Settings.md" (frontmatter),
 // so they are visible, editable and synced like any other note.
 
-import { App } from 'obsidian';
+import { App, getFrontMatterInfo, parseYaml } from 'obsidian';
 import { ACCENTS, ROOT_DIR, SETTINGS_PATH, THEMES, ThemeId } from '../constants';
 import { fmString } from '../data/markdownSource';
 import { SETTINGS_TEMPLATE } from '../data/seed';
@@ -18,6 +18,7 @@ export interface SquadPrefs {
 	haptics: boolean;
 	/** Your name in the chat; your messages are shown on the right. */
 	me: string;
+	openOnStartup: boolean;
 }
 
 export const DEFAULT_PREFS: SquadPrefs = {
@@ -28,6 +29,7 @@ export const DEFAULT_PREFS: SquadPrefs = {
 	reduceMotion: false,
 	haptics: true,
 	me: '',
+	openOnStartup: true,
 };
 
 const KEYS: Record<keyof SquadPrefs, string> = {
@@ -38,6 +40,7 @@ const KEYS: Record<keyof SquadPrefs, string> = {
 	reduceMotion: 'reduce_motion',
 	haptics: 'haptics',
 	me: 'me',
+	openOnStartup: 'open_on_startup',
 };
 
 function toBool(value: unknown, fallback: boolean): boolean {
@@ -61,6 +64,7 @@ export function prefsFromFrontmatter(fm: Record<string, unknown> | undefined | n
 		reduceMotion: toBool(fm[KEYS.reduceMotion], d.reduceMotion),
 		haptics: toBool(fm[KEYS.haptics], d.haptics),
 		me: fmString(fm[KEYS.me]),
+		openOnStartup: toBool(fm[KEYS.openOnStartup], d.openOnStartup),
 	};
 }
 
@@ -74,6 +78,7 @@ export function prefsToYaml(p: SquadPrefs): string {
 		`${KEYS.reduceMotion}: ${p.reduceMotion}`,
 		`${KEYS.haptics}: ${p.haptics}`,
 		`${KEYS.me}: ${JSON.stringify(p.me)}`,
+		`${KEYS.openOnStartup}: ${p.openOnStartup}`,
 	].join('\n');
 }
 
@@ -90,12 +95,28 @@ export class PrefsStore {
 
 	private readFile(): SquadPrefs {
 		const file = this.app.vault.getFileByPath(SETTINGS_PATH);
-		const fm = file ? (this.app.metadataCache.getFileCache(file)?.frontmatter as Record<string, unknown> | undefined) : undefined;
+		const fm = file ? this.app.metadataCache.getFileCache(file)?.frontmatter : undefined;
 		return prefsFromFrontmatter(fm);
 	}
 
-	load(): void {
-		this.prefs = this.readFile();
+	/** Reads Settings.md. Falls back to parsing the file when the metadata cache is cold. */
+	async load(): Promise<void> {
+		const file = this.app.vault.getFileByPath(SETTINGS_PATH);
+		if (!file) {
+			this.prefs = { ...DEFAULT_PREFS };
+			return;
+		}
+		let fm: Record<string, unknown> | undefined = this.app.metadataCache.getFileCache(file)?.frontmatter;
+		if (!fm) {
+			try {
+				const info = getFrontMatterInfo(await this.app.vault.cachedRead(file));
+				const parsed: unknown = info.exists ? parseYaml(info.frontmatter) : null;
+				fm = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : undefined;
+			} catch (error) {
+				console.error('Squad OS: could not read Settings.md', error);
+			}
+		}
+		this.prefs = prefsFromFrontmatter(fm);
 	}
 
 	/** Picks up edits made directly in Settings.md. */

@@ -126,7 +126,7 @@ export class MarkdownDataSource implements DataSource {
 	}
 
 	private frontmatter(file: TFile): Frontmatter {
-		return (this.app.metadataCache.getFileCache(file)?.frontmatter as Frontmatter | undefined) ?? {};
+		return this.app.metadataCache.getFileCache(file)?.frontmatter ?? {};
 	}
 
 	isExample(path: string): boolean {
@@ -230,6 +230,41 @@ export class MarkdownDataSource implements DataSource {
 			const lines = ['---', `title: ${JSON.stringify(title.trim() || base)}`, `owner: ${JSON.stringify(owner)}`, 'status: todo'];
 			if (due) lines.push(`due: ${due}`);
 			lines.push('---', '', `Created in Squad OS on ${toYmd(new Date())}.`, '');
+			await createIfMissing(this.app, path, lines.join('\n'));
+			return path;
+		});
+	}
+
+	setBotStatus(bot: Bot, status: string): Promise<void> {
+		return this.queue(async () => {
+			if (!bot.path) throw new Error(`${bot.name} has no profile note`);
+			const file = this.app.vault.getFileByPath(assertWritable(bot.path));
+			if (!file) throw new Error(`Profile note not found: ${bot.path}`);
+			await editFrontmatter(this.app, file, (fm) => {
+				fm.status = status;
+			});
+		});
+	}
+
+	createBot(name: string): Promise<string> {
+		return this.queue(async () => {
+			await ensureFolder(this.app, BOTS_DIR);
+			const base = safeFileName(name);
+			let path = `${BOTS_DIR}/${base}.md`;
+			for (let n = 2; this.app.vault.getAbstractFileByPath(path); n++) path = `${BOTS_DIR}/${base} ${n}.md`;
+			const lines = [
+				'---',
+				`name: ${JSON.stringify(name.trim() || base)}`,
+				'role: ""',
+				`color: ${JSON.stringify(hashColor(name, FALLBACK_PALETTE))}`,
+				'emoji: ""',
+				'status: offline',
+				'aliases: []',
+				'---',
+				'',
+				`Profile created in Squad OS on ${toYmd(new Date())}. Fill in the role, colour and emoji above.`,
+				'',
+			];
 			await createIfMissing(this.app, path, lines.join('\n'));
 			return path;
 		});

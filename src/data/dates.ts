@@ -52,7 +52,7 @@ const TIME_RE = /^(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*(?:([AaPp])\.?\s*[Mm]\.
 
 /** Parses "9:14 AM", "21:07", "9:14:33 pm" into "HH:MM" (24h), else null. */
 export function parseTime(raw: string): string | null {
-	const s = raw.replace(/[   ]/g, ' ').trim();
+	const s = raw.replace(/[\u00A0\u202F\u2009]/g, ' ').trim();
 	const m = TIME_RE.exec(s);
 	if (!m) return null;
 	let h = Number(m[1]);
@@ -111,7 +111,7 @@ export interface DateParseOptions {
  * Returns "YYYY-MM-DD" or null.
  */
 export function parseDateLike(raw: string, ref: Date, opts: DateParseOptions = {}): string | null {
-	const s = raw.replace(/[   ]/g, ' ').trim().replace(/[.,]+$/, '').toLowerCase();
+	const s = raw.replace(/[\u00A0\u202F\u2009]/g, ' ').trim().replace(/[.,]+$/, '').toLowerCase();
 	if (!s) return null;
 	if (s === 'today') return toYmd(ref);
 	if (s === 'yesterday') return addDays(toYmd(ref), -1);

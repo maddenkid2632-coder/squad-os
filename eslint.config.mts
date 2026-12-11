@@ -26,10 +26,18 @@ export default defineConfig(
 				projectService: {
 					allowDefaultProject: ['eslint.config.mts', 'manifest.json'],
 				},
-				tsconfigRootDir: import.meta.dirname,
+				// Node types are kept out of the project, so name the field ESLint's Node runtime adds.
+				tsconfigRootDir: (import.meta as ImportMeta & { dirname: string }).dirname,
 				extraFileExtensions: ['.json'],
 			},
 		},
 	},
 	...obsidianmd.configs.recommended,
+	{
+		files: ['src/main.ts'],
+		rules: {
+			// The owner asked for a command named "Open Squad OS", and that is what they type in the palette.
+			'obsidianmd/commands/no-plugin-name-in-command-name': 'off',
+		},
+	},
 );

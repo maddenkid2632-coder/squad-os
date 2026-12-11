@@ -85,6 +85,9 @@ export interface DataSource {
 	setTaskStatus?(task: Task, status: TaskStatus): Promise<void>;
 	appendMessages?(messages: NewMessage[]): Promise<AppendResult>;
 	createTask?(title: string, owner: string, due: string | null): Promise<string>;
+	setBotStatus?(bot: Bot, status: string): Promise<void>;
+	/** Creates a profile note for a chat sender. Returns its path. */
+	createBot?(name: string): Promise<string>;
 	/** Optional extras the Markdown source can answer. */
 	isExample?(path: string): boolean;
 	dayInfo?(date: string): { mtime: number; ctime: number };

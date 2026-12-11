@@ -14,7 +14,13 @@
 		"forceConsistentCasingInFileNames": true,
 		"allowSyntheticDefaultImports": true,
 		"types": [],
-		"lib": ["ES2020", "DOM", "DOM.Iterable"]
+		"lib": [
+			"ES2020",
+			"DOM",
+			"DOM.Iterable"
+		]
 	},
-	"include": ["src/**/*.ts", "tests/**/*.ts"]
+	"include": [
+		"src/**/*.ts"
+	]
 }

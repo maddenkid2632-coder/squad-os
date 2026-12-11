@@ -25,18 +25,19 @@ export class AuroraBackground {
 	private colors = ['#7c3aed', '#0ea5e9', '#db2777'];
 	private base = '#070a1a';
 	private onScreen = true;
-	private pageVisible = !document.hidden;
+	private pageVisible = true;
 	private reduced = false;
 	private destroyed = false;
 	private observer: IntersectionObserver | null = null;
 	private resizer: ResizeObserver | null = null;
 	private readonly onVisibility = () => {
-		this.pageVisible = !document.hidden;
+		this.pageVisible = !this.canvas.doc.hidden;
 		this.update();
 	};
 
 	constructor(private readonly canvas: HTMLCanvasElement, private readonly host: HTMLElement) {
 		this.ctx = canvas.getContext('2d', { alpha: false });
+		this.pageVisible = !canvas.doc.hidden;
 		if (typeof IntersectionObserver !== 'undefined') {
 			this.observer = new IntersectionObserver((entries) => {
 				this.onScreen = entries.some((e) => e.isIntersecting);
@@ -48,7 +49,7 @@ export class AuroraBackground {
 			this.resizer = new ResizeObserver(() => this.resize());
 			this.resizer.observe(host);
 		}
-		document.addEventListener('visibilitychange', this.onVisibility);
+		canvas.doc.addEventListener('visibilitychange', this.onVisibility);
 		this.resize();
 	}
 
@@ -146,7 +147,7 @@ export class AuroraBackground {
 		this.frame = 0;
 		this.observer?.disconnect();
 		this.resizer?.disconnect();
-		document.removeEventListener('visibilitychange', this.onVisibility);
+		this.canvas.doc.removeEventListener('visibilitychange', this.onVisibility);
 		this.ctx = null;
 		this.canvas.width = 1;
 		this.canvas.height = 1;

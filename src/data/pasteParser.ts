@@ -66,8 +66,8 @@ const NOISE_PATTERNS = [
 	/^typing(?:\.\.\.|…)?$/i,
 ];
 
-const INVISIBLE = /[​‎‏⁠﻿‪-‮⁦-⁩]/g;
-const ODD_SPACES = /[    ]/g;
+const INVISIBLE = /[\u200B\u200E\u200F\u2060\uFEFF\u202A-\u202E\u2066-\u2069]/g;
+const ODD_SPACES = /[\u00A0\u202F\u2007\u2009]/g;
 
 type Strength = 'strong' | 'weak';
 
@@ -300,9 +300,12 @@ export function parsePastedChat(input: string, opts: PasteOptions): PasteResult 
 
 	for (const c of classified) {
 		switch (c.kind) {
-			case 'blank':
-				if (current) current.lines.push('');
+			case 'blank': {
+				// `current` is set inside closures, so TypeScript can't narrow it here.
+				const cur = current as Draft | null;
+				if (cur) cur.lines.push('');
 				break;
+			}
 			case 'noise':
 				ignoredLines++;
 				break;

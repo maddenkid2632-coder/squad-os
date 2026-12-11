@@ -115,6 +115,7 @@ Squad OS reads these values. Change them here or on the Settings screen in Squad
 - **reduce_motion**: true turns off animations
 - **haptics**: true or false (vibration, on phones that support it)
 - **me**: your name in the chat, so your messages show on the right
+- **open_on_startup**: true opens Squad OS when Obsidian starts
 `;
 
 function hasNotes(app: App, folderPath: string): boolean {
@@ -154,7 +155,7 @@ export function findExampleFiles(app: App): TFile[] {
 		if (!(folder instanceof TFolder)) continue;
 		for (const f of folder.children) {
 			if (!(f instanceof TFile) || f.extension !== 'md') continue;
-			const fm = app.metadataCache.getFileCache(f)?.frontmatter as Record<string, unknown> | undefined;
+			const fm = app.metadataCache.getFileCache(f)?.frontmatter;
 			if (fm?.example === true) out.push(f);
 		}
 	}

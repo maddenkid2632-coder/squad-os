@@ -1,0 +1,252 @@
+/* Keyframes and reduced motion. Entrance animations use the separate
+   translate/scale/rotate properties so they never fight a transform that
+   positions the element, or the press-down scale on buttons. */
+
+@keyframes sq-spin {
+	to {
+		rotate: 360deg;
+	}
+}
+
+@keyframes sq-shimmer {
+	from {
+		background-position: 100% 0;
+	}
+
+	to {
+		background-position: -100% 0;
+	}
+}
+
+@keyframes sq-pulse {
+	0% {
+		box-shadow: 0 0 0 0 var(--sq-online);
+	}
+
+	70%,
+	100% {
+		box-shadow: 0 0 0 6px transparent;
+	}
+}
+
+@keyframes sq-breathe {
+	0%,
+	100% {
+		scale: 1;
+		box-shadow: 0 0 36px var(--sq-accent-glow);
+	}
+
+	50% {
+		scale: 1.06;
+		box-shadow: 0 0 60px var(--sq-accent-glow);
+	}
+}
+
+@keyframes sq-hint {
+	0%,
+	100% {
+		translate: 0 0;
+		opacity: 0.9;
+	}
+
+	50% {
+		translate: 0 -6px;
+		opacity: 0.6;
+	}
+}
+
+@keyframes sq-boot-logo {
+	from {
+		opacity: 0;
+		scale: 0.4;
+		rotate: -90deg;
+	}
+
+	60% {
+		opacity: 1;
+	}
+
+	to {
+		opacity: 1;
+		scale: 1;
+		rotate: 0deg;
+	}
+}
+
+@keyframes sq-fade-up {
+	from {
+		opacity: 0;
+		translate: 0 14px;
+	}
+
+	to {
+		opacity: 1;
+		translate: 0 0;
+	}
+}
+
+@keyframes sq-fade-down {
+	from {
+		opacity: 0;
+		translate: 0 -8px;
+	}
+
+	to {
+		opacity: 1;
+		translate: 0 0;
+	}
+}
+
+@keyframes sq-rise {
+	from {
+		opacity: 0;
+		translate: 0 16px;
+	}
+
+	to {
+		opacity: 1;
+		translate: 0 0;
+	}
+}
+
+@keyframes sq-pop {
+	from {
+		opacity: 0;
+		scale: 0.6;
+	}
+
+	to {
+		opacity: 1;
+		scale: 1;
+	}
+}
+
+@keyframes sq-grow {
+	from {
+		scale: 1 0;
+	}
+
+	to {
+		scale: 1 1;
+	}
+}
+
+@keyframes sq-arrive {
+	from {
+		opacity: 0;
+		scale: 0.86;
+		translate: 0 -10px;
+	}
+
+	to {
+		opacity: 1;
+		scale: 1;
+		translate: 0 0;
+	}
+}
+
+@keyframes sq-ring {
+	from {
+		opacity: 1;
+		scale: 0.97;
+	}
+
+	to {
+		opacity: 0;
+		scale: 1.08;
+	}
+}
+
+@keyframes sq-flash {
+	0%,
+	35% {
+		box-shadow: 0 0 0 3px var(--sq-accent-text), 0 0 26px var(--sq-accent-glow);
+	}
+
+	100% {
+		box-shadow: 0 0 0 0 transparent, 0 4px 14px rgba(0, 0, 0, 0.16);
+	}
+}
+
+@keyframes sq-toast-in {
+	from {
+		opacity: 0;
+		translate: 0 -18px;
+		scale: 0.94;
+	}
+
+	to {
+		opacity: 1;
+		translate: 0 0;
+		scale: 1;
+	}
+}
+
+@keyframes sq-toast-out {
+	to {
+		opacity: 0;
+		translate: 0 -12px;
+		scale: 0.96;
+	}
+}
+
+@keyframes sq-fade {
+	0%,
+	100% {
+		opacity: 1;
+	}
+
+	50% {
+		opacity: 0.35;
+	}
+}
+
+/* Entrance animations hand control back to normal styles once they end,
+   so press feedback and later state changes still apply. */
+.squad-os .sq-banner,
+.squad-os .sq-widget,
+.squad-os .sq-launcher-cell,
+.squad-os .sq-chat-search,
+.squad-os .sq-chips,
+.squad-os .sq-bot-card,
+.squad-os .sq-task,
+.squad-os .sq-task.is-arriving,
+.squad-os .sq-set-group,
+.squad-os .sq-bar,
+.squad-os .sq-new-pill,
+.squad-os .sq-toast,
+.squad-os .sq-notif-item {
+	animation-fill-mode: backwards;
+}
+
+/* ---- reduced motion: no movement, only quick fades ---- */
+
+.squad-os.is-reduced-motion *,
+.squad-os.is-reduced-motion *::before,
+.squad-os.is-reduced-motion *::after {
+	animation-delay: 0ms !important;
+	animation-duration: 1ms !important;
+	animation-iteration-count: 1 !important;
+	transition-duration: 1ms !important;
+	transition-delay: 0ms !important;
+	scroll-behavior: auto !important;
+}
+
+/* Loading spinners still need to say "working", so they fade instead. */
+.squad-os.is-reduced-motion .sq-spinner {
+	animation: sq-fade 1.6s ease-in-out infinite !important;
+}
+
+/* Highlighting a message you jumped to is a glow, not movement. */
+.squad-os.is-reduced-motion .sq-msg.is-flash .sq-bubble {
+	animation-duration: 1.4s !important;
+}
+
+/* Presses dim instead of shrinking. */
+.squad-os.is-reduced-motion .sq-widget:has(> .sq-widget-hit:active),
+.squad-os.is-reduced-motion .sq-btn:active:not(:disabled),
+.squad-os.is-reduced-motion .sq-radio:active,
+.squad-os.is-reduced-motion .sq-bubble:active {
+	scale: 1;
+	opacity: 0.72;
+}

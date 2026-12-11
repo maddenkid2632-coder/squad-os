@@ -1,0 +1,969 @@
+/* Squad OS: tokens, themes, layout shell and shared components.
+   Everything is scoped under .squad-os so the rest of Obsidian is untouched. */
+
+.workspace-leaf-content[data-type="squad-os-view"] > .view-content {
+	padding: 0;
+	overflow: hidden;
+	position: relative;
+}
+
+/* ---- tokens (Aurora is the default theme) ---- */
+
+.squad-os {
+	--sq-base: #070a1a;
+	--sq-text: #f4f6ff;
+	--sq-text-2: rgba(232, 236, 255, 0.8);
+	--sq-text-3: rgba(220, 226, 255, 0.68);
+	--sq-glass: rgba(16, 20, 44, 0.56);
+	--sq-glass-strong: rgba(20, 24, 52, 0.88);
+	--sq-card: rgba(18, 22, 48, 0.74);
+	--sq-card-solid: #141834;
+	--sq-col-bg: rgba(10, 13, 30, 0.4);
+	--sq-chip-bg: rgba(255, 255, 255, 0.08);
+	--sq-border: rgba(255, 255, 255, 0.1);
+	--sq-border-strong: rgba(255, 255, 255, 0.2);
+	--sq-divider: rgba(255, 255, 255, 0.07);
+	--sq-highlight: rgba(255, 255, 255, 0.07);
+	--sq-shadow: rgba(0, 0, 0, 0.35);
+	--sq-hover: rgba(255, 255, 255, 0.06);
+	--sq-skel-a: rgba(255, 255, 255, 0.06);
+	--sq-skel-b: rgba(255, 255, 255, 0.14);
+	--sq-track: rgba(255, 255, 255, 0.18);
+	--sq-switch-off: rgba(255, 255, 255, 0.24);
+	--sq-scrim: rgba(2, 4, 12, 0.55);
+	--sq-mark: rgba(250, 204, 21, 0.42);
+
+	--sq-ok-text: #bbf7d0;
+	--sq-ok-bg: rgba(34, 197, 94, 0.2);
+	--sq-warn-text: #fde68a;
+	--sq-warn-bg: rgba(245, 158, 11, 0.22);
+	--sq-danger-text: #fecaca;
+	--sq-danger-bg: rgba(239, 68, 68, 0.22);
+	--sq-info-text: #bae6fd;
+	--sq-info-bg: rgba(14, 165, 233, 0.2);
+	--sq-online: #22c55e;
+	--sq-busy: #f43f5e;
+	--sq-idle: #f59e0b;
+	--sq-offline: #94a3b8;
+
+	/* Set from JS (accent and contrast checks); these are fallbacks. */
+	--sq-accent: #8b5cf6;
+	--sq-accent-ink: #ffffff;
+	--sq-accent-text: #b79cff;
+	--sq-accent-soft: rgba(139, 92, 246, 0.22);
+	--sq-accent-glow: rgba(139, 92, 246, 0.45);
+
+	--sq-r-sm: 10px;
+	--sq-r-md: 14px;
+	--sq-r-lg: 22px;
+	--sq-touch: 44px;
+	--sq-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+	--sq-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+	--sq-blur: blur(18px) saturate(150%);
+
+	/* Safe areas only apply on sides where the view touches the screen edge. */
+	--sq-safe-top: 0px;
+	--sq-safe-right: 0px;
+	--sq-safe-bottom: var(--view-bottom-spacing, 0px);
+	--sq-safe-left: 0px;
+
+	--icon-size: 20px;
+	--icon-stroke: 2px;
+
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	isolation: isolate;
+	container-type: inline-size;
+	container-name: squad-os;
+	background-color: var(--sq-base);
+	color: var(--sq-text);
+	font-family: var(--font-interface, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif);
+	font-size: 15px;
+	line-height: 1.4;
+	text-align: left;
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+	-webkit-tap-highlight-color: transparent;
+	-webkit-touch-callout: none;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-font-smoothing: antialiased;
+}
+
+.squad-os[data-theme="midnight"] {
+	--sq-base: #04060c;
+	--sq-glass: rgba(12, 15, 26, 0.62);
+	--sq-glass-strong: rgba(14, 17, 30, 0.9);
+	--sq-card: rgba(13, 16, 28, 0.78);
+	--sq-card-solid: #0e111d;
+	--sq-col-bg: rgba(6, 8, 16, 0.45);
+}
+
+.squad-os[data-theme="nebula"] {
+	--sq-base: #0d0614;
+	--sq-glass: rgba(30, 14, 42, 0.56);
+	--sq-glass-strong: rgba(34, 16, 48, 0.9);
+	--sq-card: rgba(32, 15, 45, 0.76);
+	--sq-card-solid: #22102f;
+	--sq-col-bg: rgba(18, 8, 26, 0.42);
+}
+
+.squad-os[data-theme="ember"] {
+	--sq-base: #0f0705;
+	--sq-glass: rgba(38, 18, 12, 0.56);
+	--sq-glass-strong: rgba(42, 20, 13, 0.9);
+	--sq-card: rgba(40, 19, 12, 0.76);
+	--sq-card-solid: #2a140d;
+	--sq-col-bg: rgba(22, 10, 7, 0.42);
+}
+
+.squad-os.is-light {
+	--sq-base: #e6ecfa;
+	--sq-text: #0b1220;
+	--sq-text-2: rgba(11, 18, 32, 0.8);
+	--sq-text-3: rgba(11, 18, 32, 0.68);
+	--sq-glass: rgba(255, 255, 255, 0.62);
+	--sq-glass-strong: rgba(255, 255, 255, 0.92);
+	--sq-card: rgba(255, 255, 255, 0.78);
+	--sq-card-solid: #ffffff;
+	--sq-col-bg: rgba(255, 255, 255, 0.36);
+	--sq-chip-bg: rgba(15, 23, 42, 0.06);
+	--sq-border: rgba(15, 23, 42, 0.1);
+	--sq-border-strong: rgba(15, 23, 42, 0.18);
+	--sq-divider: rgba(15, 23, 42, 0.07);
+	--sq-highlight: rgba(255, 255, 255, 0.75);
+	--sq-shadow: rgba(31, 41, 80, 0.12);
+	--sq-hover: rgba(15, 23, 42, 0.04);
+	--sq-skel-a: rgba(15, 23, 42, 0.05);
+	--sq-skel-b: rgba(15, 23, 42, 0.11);
+	--sq-track: rgba(15, 23, 42, 0.16);
+	--sq-switch-off: rgba(15, 23, 42, 0.24);
+	--sq-scrim: rgba(15, 23, 42, 0.3);
+	--sq-mark: rgba(250, 204, 21, 0.6);
+	--sq-ok-text: #166534;
+	--sq-ok-bg: rgba(22, 163, 74, 0.14);
+	--sq-warn-text: #92400e;
+	--sq-warn-bg: rgba(217, 119, 6, 0.15);
+	--sq-danger-text: #991b1b;
+	--sq-danger-bg: rgba(220, 38, 38, 0.13);
+	--sq-info-text: #075985;
+	--sq-info-bg: rgba(2, 132, 199, 0.13);
+	--sq-online: #16a34a;
+	--sq-busy: #e11d48;
+	--sq-idle: #d97706;
+	--sq-offline: #64748b;
+}
+
+.squad-os.is-edge-top {
+	--sq-safe-top: env(safe-area-inset-top, 0px);
+}
+
+.squad-os.is-edge-right {
+	--sq-safe-right: env(safe-area-inset-right, 0px);
+}
+
+.squad-os.is-edge-bottom {
+	--sq-safe-bottom: max(var(--view-bottom-spacing, 0px), env(safe-area-inset-bottom, 0px));
+}
+
+.squad-os.is-edge-left {
+	--sq-safe-left: env(safe-area-inset-left, 0px);
+}
+
+.squad-os *,
+.squad-os *::before,
+.squad-os *::after {
+	box-sizing: border-box;
+}
+
+.squad-os [hidden] {
+	display: none !important;
+}
+
+.squad-os input,
+.squad-os textarea,
+.squad-os select {
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+.squad-os :focus-visible {
+	outline: 2px solid var(--sq-accent-text);
+	outline-offset: 2px;
+}
+
+.squad-os [tabindex="-1"]:focus {
+	outline: none;
+}
+
+.squad-os h2,
+.squad-os h3 {
+	margin: 0;
+	color: inherit;
+	font-variant: normal;
+	letter-spacing: normal;
+}
+
+.squad-os .sq-sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+/* ---- shell ---- */
+
+.squad-os .sq-bg {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+
+.squad-os .sq-stage {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	display: flex;
+	flex-direction: column;
+	padding: var(--sq-safe-top) var(--sq-safe-right) var(--sq-safe-bottom) var(--sq-safe-left);
+}
+
+/* Thin strips at the side edges stay outside the Squad OS gesture area, so
+   Obsidian's own swipe to open the sidebars keeps working on phones. */
+.squad-os .sq-edge {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	z-index: 100;
+	display: none;
+	width: 14px;
+}
+
+.is-mobile .squad-os .sq-edge {
+	display: block;
+}
+
+.squad-os .sq-edge.is-left {
+	left: 0;
+}
+
+.squad-os .sq-edge.is-right {
+	right: 0;
+}
+
+.squad-os .sq-statusbar {
+	position: relative;
+	z-index: 5;
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: space-between;
+	height: 44px;
+	padding: 0 8px 0 22px;
+	color: var(--sq-text-2);
+	font-size: 13px;
+	font-weight: 650;
+	font-variant-numeric: tabular-nums;
+	touch-action: none;
+}
+
+.squad-os[data-screen="home"] .sq-status-time {
+	visibility: hidden;
+}
+
+.squad-os .sq-status-grab {
+	position: absolute;
+	left: 50%;
+	bottom: 5px;
+	width: 36px;
+	height: 4px;
+	border-radius: 2px;
+	background: var(--sq-text-3);
+	opacity: 0.45;
+	transform: translateX(-50%);
+}
+
+.squad-os .sq-bell {
+	position: relative;
+}
+
+.squad-os .sq-bell .sq-badge {
+	top: 3px;
+	right: 1px;
+}
+
+.squad-os .sq-screens {
+	position: relative;
+	flex: 1 1 auto;
+	min-height: 0;
+}
+
+.squad-os .sq-screen {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+/* Screen transitions: JS springs --sq-p from 0 to 1; CSS turns it into motion. */
+.squad-os .sq-screen.is-slide {
+	transform: translate3d(calc((1 - var(--sq-p, 1)) * 100%), 0, 0);
+	will-change: transform;
+}
+
+.squad-os .sq-screen.is-under {
+	transform: translate3d(calc(var(--sq-p, 1) * -28%), 0, 0);
+	opacity: calc(1 - var(--sq-p, 1));
+	will-change: transform, opacity;
+}
+
+.squad-os .sq-screen.is-zoom {
+	transform-origin: var(--sq-ox, 50%) var(--sq-oy, 50%);
+	transform: scale(calc(0.2 + 0.8 * var(--sq-p, 1)));
+	opacity: clamp(0, calc(var(--sq-p, 1) * 1.6), 1);
+	border-radius: calc((1 - var(--sq-p, 1)) * 40px);
+	will-change: transform, opacity;
+}
+
+.squad-os .sq-screen.is-under-zoom {
+	transform: scale(calc(1 - 0.08 * var(--sq-p, 1)));
+	opacity: calc(1 - var(--sq-p, 1));
+	will-change: transform, opacity;
+}
+
+.squad-os.is-transitioning .sq-screen {
+	pointer-events: none;
+}
+
+/* ---- surfaces ---- */
+
+.squad-os .sq-glass {
+	background-color: var(--sq-glass);
+	border: 1px solid var(--sq-border);
+	box-shadow: inset 0 1px 0 var(--sq-highlight), 0 10px 30px var(--sq-shadow);
+	-webkit-backdrop-filter: var(--sq-blur);
+	backdrop-filter: var(--sq-blur);
+}
+
+/* Long lists skip the blur (expensive on phones) and use a denser fill. */
+.squad-os .sq-task.sq-glass,
+.squad-os .sq-bot-card.sq-glass {
+	background-color: var(--sq-card);
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	.squad-os .sq-glass {
+		background-color: var(--sq-card-solid);
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+	}
+}
+
+.squad-os .sq-scroll {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-x: hidden;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
+	padding: 4px 16px 28px;
+}
+
+/* ---- buttons ---- */
+
+.squad-os .sq-btn,
+.squad-os .sq-switch,
+.squad-os .sq-radio {
+	-webkit-appearance: none;
+	appearance: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: auto;
+	min-width: var(--sq-touch);
+	min-height: var(--sq-touch);
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--sq-r-md);
+	background-color: var(--sq-btn-bg, transparent);
+	box-shadow: var(--sq-btn-shadow, none);
+	color: inherit;
+	font: inherit;
+	line-height: 1.2;
+	text-align: inherit;
+	cursor: pointer;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
+	transition:
+		scale 180ms var(--sq-spring),
+		background-color 160ms ease,
+		color 160ms ease,
+		opacity 160ms ease;
+}
+
+/* Obsidian tints buttons while touched (.mobile-tap); keep each button's own fill. */
+.squad-os .sq-btn.mobile-tap,
+.squad-os .sq-switch.mobile-tap,
+.squad-os .sq-radio.mobile-tap {
+	background-color: var(--sq-btn-bg, transparent);
+	box-shadow: var(--sq-btn-shadow, none);
+}
+
+@media (hover: hover) {
+	.squad-os .sq-btn:hover:not(:disabled),
+	.squad-os .sq-radio:hover {
+		background-image: linear-gradient(var(--sq-hover), var(--sq-hover));
+	}
+}
+
+.squad-os .sq-btn:active:not(:disabled),
+.squad-os .sq-radio:active {
+	scale: 0.95;
+}
+
+.squad-os .sq-btn:disabled,
+.squad-os .sq-switch:disabled,
+.squad-os .sq-radio:disabled {
+	cursor: default;
+	opacity: 0.45;
+}
+
+.squad-os .sq-btn:focus-visible,
+.squad-os .sq-switch:focus-visible,
+.squad-os .sq-radio:focus-visible {
+	box-shadow: var(--sq-btn-shadow, none);
+	outline: 2px solid var(--sq-accent-text);
+	outline-offset: 2px;
+}
+
+.squad-os .sq-btn-text {
+	white-space: nowrap;
+}
+
+.squad-os .sq-icon {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+}
+
+.squad-os .sq-icon-btn {
+	--icon-size: 22px;
+	width: var(--sq-touch);
+	height: var(--sq-touch);
+	border-radius: 50%;
+	color: var(--sq-text);
+}
+
+.squad-os .sq-icon-btn[aria-pressed="true"] {
+	--sq-btn-bg: var(--sq-accent-soft);
+	color: var(--sq-text);
+}
+
+.squad-os .sq-icon-btn.is-small {
+	--icon-size: 18px;
+}
+
+.squad-os .sq-glass-btn {
+	--sq-btn-bg: var(--sq-glass);
+	border: 1px solid var(--sq-border);
+	-webkit-backdrop-filter: var(--sq-blur);
+	backdrop-filter: var(--sq-blur);
+}
+
+.squad-os .sq-pill {
+	--icon-size: 17px;
+	--sq-btn-bg: var(--sq-chip-bg);
+	padding: 0 16px;
+	border: 1px solid var(--sq-border);
+	border-radius: 999px;
+	font-size: 14px;
+	font-weight: 650;
+	white-space: nowrap;
+}
+
+.squad-os .sq-pill.is-accent {
+	--sq-btn-bg: var(--sq-accent);
+	--sq-btn-shadow: 0 6px 20px var(--sq-accent-glow);
+	border-color: transparent;
+	color: var(--sq-accent-ink);
+}
+
+/* Small pills look small but keep a 44px touch target. */
+.squad-os .sq-pill.is-small {
+	position: relative;
+	min-height: 32px;
+	padding: 0 12px;
+	font-size: 13px;
+}
+
+.squad-os .sq-pill.is-small::after,
+.squad-os .sq-chip-btn::after,
+.squad-os .sq-task-move::after,
+.squad-os .sq-switch::after {
+	content: "";
+	position: absolute;
+	inset: -6px -2px;
+}
+
+/* ---- badges, chips, avatars ---- */
+
+.squad-os .sq-badge {
+	position: absolute;
+	top: -5px;
+	right: -6px;
+	min-width: 19px;
+	height: 19px;
+	padding: 0 5px;
+	border-radius: 10px;
+	background: #dc2626;
+	box-shadow: 0 0 0 2px var(--sq-base);
+	color: #ffffff;
+	font-size: 11px;
+	font-weight: 750;
+	line-height: 19px;
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+	pointer-events: none;
+}
+
+.squad-os .sq-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	height: 22px;
+	padding: 0 8px;
+	border-radius: 999px;
+	background: var(--sq-chip-bg);
+	color: var(--sq-text-2);
+	font-size: 11.5px;
+	font-weight: 700;
+	letter-spacing: 0.01em;
+	white-space: nowrap;
+}
+
+.squad-os .sq-chip.is-example {
+	background: var(--sq-accent-soft);
+	color: var(--sq-text);
+}
+
+.squad-os .sq-chip.is-danger {
+	background: var(--sq-danger-bg);
+	color: var(--sq-danger-text);
+}
+
+.squad-os .sq-chip.is-warn {
+	background: var(--sq-warn-bg);
+	color: var(--sq-warn-text);
+}
+
+.squad-os .sq-chip.is-soon {
+	background: var(--sq-info-bg);
+	color: var(--sq-info-text);
+}
+
+.squad-os .sq-chip.is-muted {
+	color: var(--sq-text-3);
+}
+
+.squad-os .sq-avatar {
+	--sq-size: 40px;
+	position: relative;
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: var(--sq-size);
+	height: var(--sq-size);
+	border-radius: 50%;
+	background-color: var(--sq-c-soft, var(--sq-chip-bg));
+	box-shadow: inset 0 0 0 1.5px var(--sq-c, var(--sq-border));
+	font-size: calc(var(--sq-size) * 0.52);
+	line-height: 1;
+	overflow: hidden;
+}
+
+.squad-os .sq-avatar.is-initials {
+	background-color: var(--sq-c);
+	background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 60%);
+	box-shadow: none;
+	color: var(--sq-ink, #0b1020);
+	font-size: calc(var(--sq-size) * 0.38);
+	font-weight: 800;
+	letter-spacing: 0.02em;
+}
+
+.squad-os .sq-avatar-xs {
+	--sq-size: 22px;
+}
+
+.squad-os .sq-avatar-sm {
+	--sq-size: 32px;
+}
+
+.squad-os .sq-avatar-md {
+	--sq-size: 40px;
+}
+
+.squad-os .sq-avatar-lg {
+	--sq-size: 52px;
+}
+
+.squad-os .sq-status-dot {
+	position: absolute;
+	right: -1px;
+	bottom: -1px;
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	background: var(--sq-offline);
+	box-shadow: 0 0 0 2.5px var(--sq-card-solid);
+}
+
+.squad-os .sq-status-dot.is-online {
+	background: var(--sq-online);
+}
+
+.squad-os .sq-status-dot.is-busy {
+	background: var(--sq-busy);
+}
+
+.squad-os .sq-status-dot.is-idle {
+	background: var(--sq-idle);
+}
+
+.squad-os .sq-status-pill {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 5px;
+	height: 24px;
+	padding: 0 9px;
+	border-radius: 999px;
+	background: var(--sq-chip-bg);
+	color: var(--sq-text-3);
+	font-size: 12px;
+	font-weight: 700;
+}
+
+.squad-os .sq-status-pill::before {
+	content: "";
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--sq-offline);
+}
+
+.squad-os .sq-status-pill.is-online {
+	background: var(--sq-ok-bg);
+	color: var(--sq-ok-text);
+}
+
+.squad-os .sq-status-pill.is-online::before {
+	background: var(--sq-online);
+	animation: sq-pulse 2.4s ease-in-out infinite;
+}
+
+.squad-os .sq-status-pill.is-busy {
+	background: var(--sq-danger-bg);
+	color: var(--sq-danger-text);
+}
+
+.squad-os .sq-status-pill.is-busy::before {
+	background: var(--sq-busy);
+}
+
+.squad-os .sq-status-pill.is-idle {
+	background: var(--sq-warn-bg);
+	color: var(--sq-warn-text);
+}
+
+.squad-os .sq-status-pill.is-idle::before {
+	background: var(--sq-idle);
+}
+
+/* ---- inputs ---- */
+
+.squad-os .sq-input {
+	-webkit-appearance: none;
+	appearance: none;
+	width: 100%;
+	height: var(--sq-touch);
+	padding: 0 12px;
+	border: 1px solid var(--sq-border-strong);
+	border-radius: var(--sq-r-md);
+	background-color: var(--sq-chip-bg);
+	box-shadow: none;
+	color: var(--sq-text);
+	/* 16px stops iOS from zooming in when the field gets focus. */
+	font-family: inherit;
+	font-size: 16px;
+}
+
+.squad-os .sq-input:focus,
+.squad-os .sq-input:focus-visible {
+	border-color: var(--sq-accent-text);
+	box-shadow: none;
+	outline: none;
+}
+
+.squad-os select.sq-input {
+	padding-right: 34px;
+	background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+	background-position: calc(100% - 18px) 52%, calc(100% - 13px) 52%;
+	background-size: 5px 5px, 5px 5px;
+	background-repeat: no-repeat;
+}
+
+.squad-os .sq-input::placeholder {
+	color: var(--sq-text-3);
+}
+
+.squad-os .sq-input::-webkit-search-cancel-button {
+	-webkit-appearance: none;
+}
+
+.squad-os .sq-range {
+	-webkit-appearance: none;
+	appearance: none;
+	width: 100%;
+	height: var(--sq-touch);
+	margin: 0;
+	padding: 0;
+	background: transparent;
+	cursor: pointer;
+	touch-action: pan-y;
+}
+
+.squad-os .sq-range::-webkit-slider-runnable-track {
+	height: 6px;
+	border-radius: 3px;
+	background: linear-gradient(to right, var(--sq-accent) var(--sq-fill, 50%), var(--sq-track) var(--sq-fill, 50%));
+}
+
+.squad-os .sq-range::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	width: 26px;
+	height: 26px;
+	margin-top: -10px;
+	border: 0;
+	border-radius: 50%;
+	background: #ffffff;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.squad-os .sq-range:disabled {
+	opacity: 0.45;
+}
+
+.squad-os .sq-switch {
+	--sq-btn-bg: var(--sq-switch-off);
+	--sq-btn-shadow: inset 0 0 0 1px var(--sq-border-strong);
+	position: relative;
+	flex: none;
+	width: 52px;
+	min-width: 52px;
+	height: 32px;
+	min-height: 32px;
+	border-radius: 16px;
+	transition: background-color 220ms ease;
+}
+
+.squad-os .sq-switch[aria-checked="true"] {
+	--sq-btn-bg: var(--sq-accent);
+	--sq-btn-shadow: none;
+}
+
+.squad-os .sq-switch-knob {
+	position: absolute;
+	top: 3px;
+	left: 3px;
+	width: 26px;
+	height: 26px;
+	border-radius: 50%;
+	background: #ffffff;
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+	transition: transform 320ms var(--sq-spring);
+}
+
+.squad-os .sq-switch[aria-checked="true"] .sq-switch-knob {
+	transform: translateX(20px);
+}
+
+/* ---- text bits ---- */
+
+.squad-os .sq-link {
+	color: inherit;
+	font-weight: 600;
+	text-decoration: underline;
+	text-decoration-thickness: 1.5px;
+	text-underline-offset: 2px;
+	overflow-wrap: anywhere;
+}
+
+.squad-os .sq-mark {
+	padding: 0 1px;
+	border-radius: 3px;
+	background: var(--sq-mark);
+	color: inherit;
+}
+
+.squad-os .sq-ticker {
+	padding: 0 4px;
+	border-radius: 5px;
+	background: rgba(127, 127, 127, 0.18);
+	font-weight: 750;
+}
+
+.squad-os .sq-mention {
+	color: var(--sq-c-name, inherit);
+	font-weight: 700;
+}
+
+.squad-os .sq-secret-chip {
+	display: inline-block;
+	padding: 0 6px;
+	border: 1px dashed currentColor;
+	border-radius: 6px;
+	background: rgba(0, 0, 0, 0.14);
+	font-size: 0.9em;
+	font-weight: 650;
+}
+
+.squad-os .sq-muted {
+	color: var(--sq-text-3);
+	font-size: 12.5px;
+	overflow-wrap: anywhere;
+}
+
+/* ---- loading and empty states ---- */
+
+.squad-os .sq-skeleton {
+	border-radius: var(--sq-r-sm);
+	background: linear-gradient(90deg, var(--sq-skel-a) 0%, var(--sq-skel-b) 50%, var(--sq-skel-a) 100%);
+	background-size: 200% 100%;
+	animation: sq-shimmer 1.4s ease-in-out infinite;
+}
+
+.squad-os .sq-skel-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 6px 0;
+}
+
+.squad-os .sq-skel-avatar {
+	flex: none;
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+}
+
+.squad-os .sq-skel-lines {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 7px;
+}
+
+.squad-os .sq-skel-line {
+	height: 10px;
+	margin: 4px 0;
+}
+
+.squad-os .sq-skel-line.is-short {
+	width: 42%;
+}
+
+.squad-os .sq-skel-big {
+	width: 64px;
+	height: 38px;
+	margin-bottom: 10px;
+}
+
+.squad-os .sq-skel-bars {
+	height: 64px;
+	margin-top: 12px;
+}
+
+.squad-os .sq-skel-card {
+	height: 156px;
+	border-radius: var(--sq-r-lg);
+}
+
+.squad-os .sq-skel-task {
+	height: 96px;
+	border-radius: 18px;
+}
+
+.squad-os .sq-skel-bubble {
+	align-self: flex-start;
+	width: 62%;
+	height: 46px;
+	border-radius: 18px;
+}
+
+.squad-os .sq-skel-bubble.is-right {
+	align-self: flex-end;
+	width: 46%;
+}
+
+.squad-os .sq-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	padding: 28px 16px;
+	color: var(--sq-text-2);
+	text-align: center;
+}
+
+.squad-os .sq-empty-icon {
+	--icon-size: 28px;
+	width: 56px;
+	height: 56px;
+	margin-bottom: 6px;
+	border-radius: 18px;
+	background: var(--sq-chip-bg);
+	color: var(--sq-text-3);
+}
+
+.squad-os .sq-empty-title {
+	color: var(--sq-text);
+	font-size: 16px;
+	font-weight: 700;
+}
+
+.squad-os .sq-empty-text {
+	max-width: 32ch;
+	font-size: 13.5px;
+}
+
+.squad-os .sq-empty-text:empty {
+	display: none;
+}
+
+.squad-os .sq-spinner {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	border: 2px solid var(--sq-track);
+	border-top-color: var(--sq-accent-text);
+	border-radius: 50%;
+	animation: sq-spin 0.8s linear infinite;
+}

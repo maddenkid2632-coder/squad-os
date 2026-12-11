@@ -9,7 +9,7 @@ export function cleanPath(path: string): string {
 		.replace(/\\/g, '/')
 		.replace(/\/+/g, '/')
 		.replace(/^\/+|\/+$/g, '')
-		.replace(/ /g, ' ')
+		.replace(/\u00A0/g, ' ')
 		.normalize('NFC');
 }
 
@@ -25,9 +25,14 @@ export function assertWritable(path: string): string {
 	return cleanPath(path);
 }
 
+/** Control characters (below a space) have no place in a file name. */
+function withoutControlChars(text: string): string {
+	return Array.from(text, (ch) => (ch < ' ' ? ' ' : ch)).join('');
+}
+
 export function safeFileName(name: string): string {
-	const cleaned = name
-		.replace(/[\\/:*?"<>|#^[\]\u0000-\u001f]/g, ' ')
+	const cleaned = withoutControlChars(name)
+		.replace(/[\\/:*?"<>|#^[\]]/g, ' ')
 		.replace(/\s+/g, ' ')
 		.trim()
 		.replace(/^\.+/, '');

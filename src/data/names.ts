@@ -6,8 +6,8 @@ export interface NamedEntry {
 	aliases?: string[];
 }
 
-const INVISIBLE = /[​-‏⁠﻿]/g;
-const ODD_SPACES = /[    ]/g;
+const INVISIBLE = /[\u200B-\u200F\u2060\uFEFF]/g;
+const ODD_SPACES = /[\u00A0\u202F\u2007\u2009]/g;
 
 /** Lowercase key with every space, symbol and emoji removed. */
 export function normKey(value: string): string {

@@ -1,0 +1,6 @@
+/* Squad OS stylesheet entry. esbuild bundles these into styles.css. */
+@import "./base.css";
+@import "./overlays.css";
+@import "./screens.css";
+@import "./motion.css";
+@import "./paste.css";
