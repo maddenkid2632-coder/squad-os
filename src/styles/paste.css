@@ -89,6 +89,27 @@
 	color: var(--text-warning);
 }
 
+.squad-os-paste .squad-os-paste-maybe {
+	margin-bottom: 10px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.squad-os-paste .squad-os-paste-maybe:empty {
+	display: none;
+}
+
+.squad-os-paste .squad-os-paste-names {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 6px;
+}
+
+.squad-os-paste .squad-os-paste-names button {
+	min-height: 36px;
+}
+
 .squad-os-paste .squad-os-paste-preview {
 	max-height: 34vh;
 	overflow-y: auto;

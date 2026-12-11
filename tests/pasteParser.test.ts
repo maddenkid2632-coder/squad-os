@@ -97,6 +97,12 @@ test('treats a one-off "Word: text" line as part of the message', () => {
 	assert.deepEqual(parse(lines('Bot 1: Update', 'Note: check logs')), ['2026-12-11 15:30 Bot 1: Update\nNote: check logs']);
 });
 
+test('lists the unfamiliar names that were kept inside a message', () => {
+	const result = parsePastedChat(lines('Bot 1: Update', 'Note: check logs', 'Insider 2: basic tier went up', 'Alice: hi', 'Alice: there'), base);
+	assert.deepEqual(result.maybeNames, ['Note', 'Insider 2']);
+	assert.deepEqual(parsePastedChat(lines('Bot 1: Update', 'Insider 2: hi'), { ...base, roster: [...roster, { name: 'Insider 2' }] }).maybeNames, []);
+});
+
 test('drops chat app noise lines', () => {
 	const result = parsePastedChat(lines('Bot 1: hi', 'Seen', 'Delivered', 'leader Bot: yo', 'Edited', 'Typing…'), base);
 	assert.deepEqual(result.messages.map((m) => m.text), ['hi', 'yo']);

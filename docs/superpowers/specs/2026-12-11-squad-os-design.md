@@ -7,6 +7,8 @@ X API Engineer, X API Optimizer, Memecoin Scanner, pc), and keeps their vault
 only on a phone. Squad OS turns that vault into a small phone-style OS for the
 squad: lock screen, home, apps, chat, bot profiles, tasks, notifications and
 settings. It reaches the phone only as a GitHub release installed with BRAT.
+The owner also has a second Grok group, "X Insider", which Squad OS shows
+next to Bot Squad.
 
 ## Constraints (from the owner)
 
@@ -60,11 +62,29 @@ settings. It reaches the phone only as a GitHub release installed with BRAT.
   attaches files to a release that already exists, and refuses a version
   that is already tagged on another commit.
 
+- Group chats (added in 0.1.3 for X Insider): a group is a folder. Bot
+  Squad keeps `Squad OS/Chat` itself, so existing notes and "seen" records
+  stay valid, and each direct subfolder is another group named after the
+  folder. Considered and dropped: one folder with a group field in each day
+  note (two groups' messages on one day would need two notes with the same
+  name), and a list of groups in `Settings.md` (a second place to keep in step
+  with the folders). The X Insider folder is created once, and a deleted one
+  is not recreated. Bot profiles are shared across groups.
+- The Chat app's group switch, the chosen group (kept in local storage) and
+  Paste chat's Group picker all use the same choice. Paste chat treats
+  everyone who has spoken in the chosen group as a known sender, and offers
+  unfamiliar one-off `Name:` lines as buttons instead of guessing, so lines
+  such as `Note: …` stay inside messages.
+
 ## Verified
 
-Type check, 75 unit tests and lint in CI; manual run in Obsidian 1.15.1
+Type check, 94 unit tests and lint in CI; manual run in Obsidian 1.15.1
 desktop with mobile emulation at 390x844 (all screens, paste, task moves,
-long-press, swipe back, pull-down, swipe-up unlock, light theme).
+long-press, swipe back, pull-down, swipe-up unlock, light theme). For 0.1.3:
+the X Insider folder made once and not recreated after deletion, the group
+switch (also with five groups and on a wide screen), pasting into X Insider
+with the name buttons, group labels on Home and in notifications, and a bot's
+"View messages" opening the group it last spoke in.
 
 ## Left open
 

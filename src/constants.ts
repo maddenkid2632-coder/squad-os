@@ -30,6 +30,12 @@ export const SQUAD: readonly BotSeed[] = [
 	{ name: 'pc', role: 'Human in the loop', color: '#cbd5e1', emoji: '🧑‍💻', status: 'online' },
 ];
 
+/**
+ * Group chats besides Bot Squad. Each one's folder in Squad OS/Chat is made
+ * once; a group whose folder is deleted stays gone.
+ */
+export const STARTER_GROUPS: readonly string[] = ['X Insider'];
+
 /** Colours for chat senders that have no profile note. */
 export const FALLBACK_PALETTE = ['#a78bfa', '#60a5fa', '#34d399', '#fbbf24', '#f472b6', '#22d3ee', '#fb923c', '#a3e635', '#f87171', '#c084fc'] as const;
 

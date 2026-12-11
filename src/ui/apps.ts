@@ -22,7 +22,7 @@ export const APPS: readonly AppDef[] = [
 		name: 'Chat',
 		icon: 'messages-square',
 		color: '#7c3aed',
-		description: 'The Bot Squad group chat, day by day, with search and filters.',
+		description: 'Your group chats, day by day, with search and filters.',
 		source: `${CHAT_DIR}/`,
 		open: (os, origin) => os.navigate('chat', {}, origin),
 	},
@@ -58,7 +58,7 @@ export const APPS: readonly AppDef[] = [
 		name: 'Paste chat',
 		icon: 'clipboard-paste',
 		color: '#db2777',
-		description: 'Add messages copied from the group chat to the day’s chat note.',
+		description: 'Add messages copied from a group chat to that group’s notes.',
 		source: `Writes to ${CHAT_DIR}/`,
 		open: (os) => os.openPaste(),
 	},
@@ -69,7 +69,11 @@ export const APPS: readonly AppDef[] = [
 		color: '#4f46e5',
 		description: 'Jump straight to today’s messages.',
 		source: `${CHAT_DIR}/`,
-		open: (os, origin) => os.navigate('chat', { date: toYmd(new Date()) }, origin),
+		open: (os, origin) => {
+			// Opens the group with the newest message today.
+			const date = toYmd(new Date());
+			os.navigate('chat', { date, group: os.store.newestGroup(date) }, origin);
+		},
 	},
 	{
 		id: 'settings',

@@ -3,6 +3,7 @@
 //     indented continuation lines
 // Pure module: no Obsidian imports, unit tested.
 
+import { CHAT_DIR } from '../constants';
 import type { ChatMessage } from '../types';
 import { messageTs, parseTime } from './dates';
 import { normKey } from './names';
@@ -17,7 +18,7 @@ function cleanSender(sender: string): string {
 }
 
 /** Parses every message in a chat day file. Other lines are ignored. */
-export function parseChatFile(content: string, date: string, path: string): ChatMessage[] {
+export function parseChatFile(content: string, date: string, path: string, group: string = CHAT_DIR): ChatMessage[] {
 	const lines = content.replace(/\r\n?/g, '\n').split('\n');
 	const out: ChatMessage[] = [];
 	let i = 0;
@@ -59,6 +60,7 @@ export function parseChatFile(content: string, date: string, path: string): Chat
 				flush();
 				current = {
 					id: `${path}#${i}`,
+					group,
 					date,
 					time,
 					ts: messageTs(date, time),
@@ -116,8 +118,8 @@ export function messageKey(m: MessageLike & { date: string }): string {
 	return `${m.date}|${m.time}|${normKey(m.sender)}|${text}`;
 }
 
-export function newChatFile(date: string): string {
-	return `---\ndate: ${date}\n---\n# ${CHAT_TITLE} — ${date}\n\n`;
+export function newChatFile(date: string, title: string = CHAT_TITLE): string {
+	return `---\ndate: ${date}\n---\n# ${title} — ${date}\n\n`;
 }
 
 /**
@@ -128,6 +130,7 @@ export function appendMessages(
 	existing: string | null,
 	date: string,
 	messages: MessageLike[],
+	title: string = CHAT_TITLE,
 ): { content: string; added: number; duplicates: number } {
 	const seen = new Set<string>();
 	if (existing) for (const m of parseChatFile(existing, date, '')) seen.add(messageKey(m));
@@ -145,7 +148,7 @@ export function appendMessages(
 	}
 
 	if (existing === null) {
-		return { content: newChatFile(date) + (lines.length ? lines.join('\n') + '\n' : ''), added: lines.length, duplicates };
+		return { content: newChatFile(date, title) + (lines.length ? lines.join('\n') + '\n' : ''), added: lines.length, duplicates };
 	}
 	if (!lines.length) return { content: existing, added: 0, duplicates };
 

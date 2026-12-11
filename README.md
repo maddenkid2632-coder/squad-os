@@ -1,13 +1,15 @@
 # Squad OS
 
-A phone-first "mini OS" for the **Bot Squad** group chat, inside Obsidian. It
-opens as a full tab with a lock screen, home screen, apps, chat, bot profiles,
-a task board, a notification panel and settings. Everything comes from plain
-notes in your vault, in a folder called `Squad OS`.
+A phone-first "mini OS" for the **Bot Squad** group chat, and other group
+chats such as **X Insider**, inside Obsidian. It opens as a full tab with a
+lock screen, home screen, apps, chat, bot profiles, a task board, a
+notification panel and settings. Everything comes from plain notes in your
+vault, in a folder called `Squad OS`.
 
 - Works on Obsidian for iPhone, iPad and Android, and on desktop.
-- No network calls. There is no API for the chat, so Squad OS reads notes; the
-  data layer sits behind an adapter so a real live source can be added later.
+- No network calls. There is no API for the chats, so Squad OS reads notes;
+  the data layer sits behind an adapter so a real live source can be added
+  later.
 - Only ever writes inside `Squad OS/`. Anything that looks like a key, seed
   phrase or token is hidden before it is saved.
 
@@ -55,6 +57,9 @@ notes: a profile for each squad member, two days of sample chat and a few
 sample tasks. Sample notes are marked **EXAMPLE DATA**. Squad OS never
 overwrites a note that already exists.
 
+It also makes an empty `Squad OS/Chat/X Insider` folder, once, for the X
+Insider group. If you delete that folder, it stays deleted.
+
 When you are ready, tap **Remove examples** on the home screen (or run
 **Squad OS: Remove example data**). That moves the sample chat and task notes
 to the trash, following Obsidian's "Deleted files" setting. Bot profiles stay,
@@ -68,10 +73,13 @@ This is the main way chat gets in.
 1. In the chat app, select the messages you want and copy them.
 2. In Squad OS tap **Paste chat** (home screen, the Chat app's paste button,
    the Paste chat app, or the command **Squad OS: Paste chat**).
-3. Tap **Paste from clipboard**, or long-press the text box and choose Paste.
-4. Check the preview: names, times and days are read from the text. Times
+3. Under **Group**, pick the chat the messages come from. It starts on the
+   group the Chat app showed last. (With only Bot Squad, there is nothing to
+   pick.)
+4. Tap **Paste from clipboard**, or long-press the text box and choose Paste.
+5. Check the preview: names, times and days are read from the text. Times
    shown as `~09:12` were guessed from the messages around them.
-5. Tap **Add N messages**.
+6. Tap **Add N messages to *group***.
 
 The parser is forgiving. It understands `Name: text` lines, `[09:12] Name:
 text`, a name line followed by the message and a time, WhatsApp exports,
@@ -80,12 +88,36 @@ multi-line messages, and stray names with typos or @handles. Lines with no
 name go to the person you pick under **Lines without a name are from**
 (usually you). Pasting the same text twice does not create duplicates.
 
+Bots with a profile, and anyone who has spoken in the group before, are
+always read as senders. In plain `Name: text` lines, a name Squad OS hasn't
+seen needs to start two lines of the paste, so a line like
+`Note: check the logs` stays part of the message above it. If a line such as `Insider 2: basic tier went up` was added to the
+message above, tap **Insider 2** under the preview and its lines become
+messages of their own.
+
 Leave **Hide keys, seed phrases and tokens** on. Private keys, seed phrases,
 API tokens and similar are saved as `[hidden: …]`. Wallet addresses, token
 mints and links are kept.
 
-Messages are saved to `Squad OS/Chat/YYYY-MM-DD.md`. Pasting a day that only
-had sample chat replaces that sample.
+Bot Squad messages are saved to `Squad OS/Chat/YYYY-MM-DD.md`, and other
+groups' to `Squad OS/Chat/<Group>/YYYY-MM-DD.md`. Pasting a day that only had
+sample chat replaces that sample.
+
+## Group chats
+
+Each folder directly inside `Squad OS/Chat` is a group chat named after the
+folder; Bot Squad is the notes in `Squad OS/Chat` itself. To add a group,
+make a folder there (in Obsidian's file list, long-press `Chat` and choose
+**New folder**). Rename the folder to rename the group, or delete it to
+remove the group and its messages.
+
+- The Chat app has a switch at the top for moving between groups.
+- Home's latest messages and the notification panel say which group each
+  message is in, and tapping them opens that group.
+- Bot profiles are shared: a bot that talks in both groups has one profile.
+  Long-press a bot to see the groups it talks in; **View messages** opens the
+  one it spoke in last. Someone who has only spoken in X Insider shows up in
+  Bots without a profile until you make one.
 
 ## Screens
 
@@ -94,10 +126,10 @@ had sample chat replaces that sample.
 - **Home**: live clock, widgets for the latest messages, active bots, open
   tasks and today's activity, and a dock with Chat, Tasks, Bots and Apps.
 - **Apps**: every app as an icon; long-press one for details.
-- **Chat**: coloured bubbles with avatars, day dividers, search, filter by
-  bot, jump to a date. Long-press a message to copy it, open it in its note or
-  show only that bot. Long lists scroll smoothly because only the visible rows
-  exist.
+- **Chat**: a switch between group chats, coloured bubbles with avatars, day
+  dividers, search, filter by bot, jump to a date. Long-press a message to
+  copy it, open it in its note or show only that bot. Long lists scroll
+  smoothly because only the visible rows exist.
 - **Bots**: a card per bot with role, status, message count and a 14-day
   activity line. Tap a card to open the bot's note.
 - **Tasks**: a board with To do, Doing and Done. Tap a task's button to move
@@ -128,8 +160,9 @@ aliases: []      # other names this bot appears under in pasted chat
 ---
 ```
 
-`Squad OS/Chat/<YYYY-MM-DD>.md`: one message per line. Extra lines of the same
-message are indented by two spaces.
+`Squad OS/Chat/<YYYY-MM-DD>.md` for Bot Squad, and
+`Squad OS/Chat/<Group>/<YYYY-MM-DD>.md` for other groups: one message per
+line. Extra lines of the same message are indented by two spaces.
 
 ```markdown
 - 09:00 **leader Bot**: Standup: today is X API cleanup.
@@ -166,8 +199,8 @@ background and animations.
 ## Adding a live source later
 
 Screens never read files directly. They go through the `DataSource`
-interface in `src/types.ts` (`getBots`, `getMessages(date)`, `getTasks`,
-`listChatDates`, `onChange`, plus optional writes). `MarkdownDataSource`
+interface in `src/types.ts` (`getBots`, `listGroups`, `listChatDates(group)`,
+`getMessages(group, date)`, `getTasks`, `onChange`, plus optional writes). `MarkdownDataSource`
 implements it on top of the vault. A source for a real chat API can implement
 the same interface once such an API exists; none is assumed here.
 
@@ -177,7 +210,7 @@ the same interface once such an API exists; none is assumed here.
 npm ci
 npm run dev     # rebuilds main.js and styles.css on change
 npm run build   # type check, production bundle, mobile safety check
-npm test        # unit tests (parser, dates, colours, secrets, paths)
+npm test        # unit tests (parser, store, dates, colours, secrets, paths)
 npm run lint
 ```
 

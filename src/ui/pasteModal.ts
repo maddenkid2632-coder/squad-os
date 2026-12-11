@@ -1,13 +1,15 @@
-// "Paste chat": turns text copied from the group chat into chat notes.
-// This is the main way messages get into Squad OS (the chat has no API).
+// "Paste chat": turns text copied from a group chat into that group's chat
+// notes. This is the main way messages get into Squad OS (the chats have no API).
 
-import { ButtonComponent, debounce, Modal, Notice, Setting, type App } from 'obsidian';
-import { CHAT_DIR, CHAT_NAME } from '../constants';
+import { ButtonComponent, debounce, Modal, Notice, Setting, type App, type DropdownComponent } from 'obsidian';
+import { CHAT_DIR } from '../constants';
 import { isYmd, toYmd } from '../data/dates';
+import { normKey } from '../data/names';
 import { parsePastedChat, type PastedMessage } from '../data/pasteParser';
+import { groupName } from '../data/paths';
 import { redactSecrets } from '../data/secrets';
 import type SquadOSPlugin from '../main';
-import type { Bot, NewMessage } from '../types';
+import type { Bot, ChatGroup, NewMessage } from '../types';
 import { countLabel, dayLabel } from './format';
 
 const PREVIEW_LIMIT = 50;
@@ -17,20 +19,32 @@ interface Parsed {
 	messages: PastedMessage[];
 	ignored: number;
 	hidden: number;
+	/** Senders with no profile who haven't spoken in the group before. */
 	newNames: string[];
+	/** Unfamiliar names whose lines stayed inside the message above. */
+	maybeNames: string[];
 }
 
-const EMPTY: Parsed = { messages: [], ignored: 0, hidden: 0, newNames: [] };
+const EMPTY: Parsed = { messages: [], ignored: 0, hidden: 0, newNames: [], maybeNames: [] };
+const MAYBE_LIMIT = 8;
 
 export class PasteModal extends Modal {
 	private date = toYmd(new Date());
 	private fallback: string;
 	private redact = true;
 	private roster: Bot[] = [];
+	private groups: ChatGroup[];
+	private group: string;
+	private groupSetting: Setting | null = null;
+	private groupDropdown: DropdownComponent | null = null;
+	private senderDropdown: DropdownComponent | null = null;
+	/** Names the person tapped to make senders, for this paste. */
+	private extraNames: string[] = [];
 	private parsed: Parsed = EMPTY;
 	private busy = false;
 	private input!: HTMLTextAreaElement;
 	private summaryEl!: HTMLElement;
+	private namesEl!: HTMLElement;
 	private previewEl!: HTMLElement;
 	private addBtn!: ButtonComponent;
 	private readonly reparseSoon = debounce(() => this.reparse(), 220, true);
@@ -38,6 +52,8 @@ export class PasteModal extends Modal {
 	constructor(app: App, private readonly plugin: SquadOSPlugin, private readonly initialText = '') {
 		super(app);
 		this.fallback = plugin.loadFallbackSender() ?? (plugin.prefs.prefs.me.trim() || UNKNOWN);
+		this.group = plugin.currentGroup();
+		this.groups = plugin.knownGroups();
 	}
 
 	onOpen(): void {
@@ -47,8 +63,20 @@ export class PasteModal extends Modal {
 		contentEl.empty();
 		contentEl.createEl('p', {
 			cls: 'squad-os-paste-intro',
-			text: `Copy messages from the ${CHAT_NAME} chat and paste them here. Names, times and dates are read from the text and saved in ${CHAT_DIR}. Nothing is sent anywhere.`,
+			text: `Copy messages from a group chat and paste them here. Names, times and dates are read from the text and saved as notes in ${CHAT_DIR}. Nothing is sent anywhere.`,
 		});
+		this.groupSetting = new Setting(contentEl)
+			.setName('Group')
+			.setDesc('The chat these messages come from.')
+			.addDropdown((d) => {
+				this.groupDropdown = d;
+				this.fillGroups();
+				d.onChange((v) => {
+					this.group = v;
+					// Who counts as a sender depends on the group.
+					this.reparse();
+				});
+			});
 
 		this.input = contentEl.createEl('textarea', {
 			cls: 'squad-os-paste-input',
@@ -89,7 +117,8 @@ export class PasteModal extends Modal {
 			.setName('Lines without a name are from')
 			.setDesc('Chat apps often leave the name off your own messages.')
 			.addDropdown((d) => {
-				this.fillSenders(d.selectEl);
+				this.senderDropdown = d;
+				this.fillSenders(d);
 				d.setValue(this.fallback);
 				d.onChange((v) => {
 					this.fallback = v;
@@ -107,6 +136,7 @@ export class PasteModal extends Modal {
 			);
 
 		this.summaryEl = contentEl.createDiv({ cls: 'squad-os-paste-summary', attr: { 'aria-live': 'polite' } });
+		this.namesEl = contentEl.createDiv({ cls: 'squad-os-paste-maybe' });
 		this.previewEl = contentEl.createDiv({ cls: 'squad-os-paste-preview', attr: { role: 'list', 'aria-label': 'Preview' } });
 
 		const buttons = contentEl.createDiv({ cls: 'modal-button-container' });
@@ -118,7 +148,7 @@ export class PasteModal extends Modal {
 			.onClick(() => void this.save());
 
 		this.reparse();
-		void this.loadRoster();
+		void this.loadLists();
 	}
 
 	onClose(): void {
@@ -126,23 +156,45 @@ export class PasteModal extends Modal {
 		this.contentEl.empty();
 	}
 
-	private fillSenders(select: HTMLSelectElement): void {
-		const keep = select.value || this.fallback;
-		select.empty();
+	// Options are refilled through the dropdown so Obsidian resizes it to fit.
+	private fillSenders(d: DropdownComponent): void {
+		const keep = d.getValue() || this.fallback;
+		d.selectEl.empty();
 		const names = [...new Set([...this.roster.map((b) => b.name), this.fallback, UNKNOWN])].filter(Boolean);
-		for (const name of names) select.createEl('option', { text: name, value: name });
-		select.value = names.includes(keep) ? keep : UNKNOWN;
+		for (const name of names) d.addOption(name, name);
+		d.setValue(names.includes(keep) ? keep : UNKNOWN);
 	}
 
-	private async loadRoster(): Promise<void> {
+	/** Shows the group list; hidden while Bot Squad is the only group. */
+	private fillGroups(): void {
+		const d = this.groupDropdown;
+		if (!d) return;
+		const groups = this.groups.length ? this.groups : [{ id: this.group, name: groupName(this.group), main: this.group === CHAT_DIR }];
+		if (!groups.some((g) => g.id === this.group)) this.group = groups[0]?.id ?? CHAT_DIR;
+		d.selectEl.empty();
+		for (const g of groups) d.addOption(g.id, g.name);
+		d.setValue(this.group);
+		this.groupSetting?.settingEl.toggle(groups.length > 1);
+	}
+
+	private groupLabel(): string {
+		return this.groups.find((g) => g.id === this.group)?.name ?? groupName(this.group);
+	}
+
+	private async loadLists(): Promise<void> {
 		try {
 			this.roster = await this.plugin.source.getBots();
 		} catch (error) {
 			console.error('Squad OS: could not read bot profiles', error);
 			this.roster = [];
 		}
-		const select = this.contentEl.querySelector('select');
-		if (select) this.fillSenders(select);
+		try {
+			this.groups = await this.plugin.source.listGroups();
+		} catch (error) {
+			console.error('Squad OS: could not list the group chats', error);
+		}
+		if (this.senderDropdown) this.fillSenders(this.senderDropdown);
+		this.fillGroups();
 		this.reparse();
 	}
 
@@ -171,8 +223,10 @@ export class PasteModal extends Modal {
 			this.render();
 			return;
 		}
+		// Anyone who has spoken in this group before counts as a sender, as do names tapped below.
+		const people = this.plugin.pastSenders(this.group);
 		const result = parsePastedChat(text, {
-			roster: this.roster,
+			roster: [...this.roster, ...[...people, ...this.extraNames].map((name) => ({ name }))],
 			now: new Date(),
 			defaultDate: this.date,
 			fallbackSender: this.fallback,
@@ -184,19 +238,22 @@ export class PasteModal extends Modal {
 			hidden += r.found.length;
 			return r.found.length ? { ...m, text: r.text } : m;
 		});
-		const newNames = [...new Set(messages.filter((m) => !m.known && m.sender !== UNKNOWN).map((m) => m.sender))];
-		this.parsed = { messages, ignored: result.ignoredLines, hidden, newNames };
+		const familiar = new Set([...this.roster.map((b) => b.name), ...people].map(normKey));
+		const newNames = [...new Set(messages.filter((m) => m.sender !== UNKNOWN && !familiar.has(normKey(m.sender))).map((m) => m.sender))];
+		this.parsed = { messages, ignored: result.ignoredLines, hidden, newNames, maybeNames: result.maybeNames };
 		this.render();
 	}
 
 	private render(): void {
-		const { messages, ignored, hidden, newNames } = this.parsed;
+		const { messages, ignored, hidden, newNames, maybeNames } = this.parsed;
 		const hasText = !!this.input?.value.trim();
 		this.summaryEl.empty();
+		this.namesEl.empty();
 		this.previewEl.empty();
 		this.previewEl.hidden = messages.length === 0;
 		this.addBtn?.setDisabled(this.busy || messages.length === 0);
-		this.addBtn?.setButtonText(messages.length ? `Add ${countLabel(messages.length, 'message')}` : 'Add messages');
+		const where = this.groups.length > 1 ? ` to ${this.groupLabel()}` : '';
+		this.addBtn?.setButtonText(messages.length ? `Add ${countLabel(messages.length, 'message')}${where}` : 'Add messages');
 
 		if (!hasText) {
 			this.summaryEl.setText('Paste some messages to see a preview.');
@@ -217,6 +274,7 @@ export class PasteModal extends Modal {
 			const shown = newNames.slice(0, 4).join(', ') + (newNames.length > 4 ? '…' : '');
 			this.summaryEl.createDiv({ cls: 'squad-os-paste-note', text: `New names (no profile yet): ${shown}` });
 		}
+		this.renderMaybeNames(maybeNames);
 
 		const today = toYmd(new Date());
 		let lastDate = '';
@@ -233,11 +291,29 @@ export class PasteModal extends Modal {
 			});
 			const body = row.createDiv({ cls: 'squad-os-paste-body' });
 			const who = body.createDiv({ cls: 'squad-os-paste-sender', text: m.sender });
-			if (!m.known && m.sender !== UNKNOWN) who.createSpan({ cls: 'squad-os-paste-chip', text: 'new' });
+			if (newNames.includes(m.sender)) who.createSpan({ cls: 'squad-os-paste-chip', text: 'new' });
 			body.createDiv({ cls: 'squad-os-paste-text', text: m.text });
 		}
 		if (messages.length > PREVIEW_LIMIT) {
 			this.previewEl.createDiv({ cls: 'squad-os-paste-more', text: `…and ${messages.length - PREVIEW_LIMIT} more`, attr: { role: 'listitem' } });
+		}
+	}
+
+	/** One-off "Name: text" lines stay in the message above; a tap makes the name a sender. */
+	private renderMaybeNames(names: string[]): void {
+		if (!names.length) return;
+		this.namesEl.createDiv({
+			cls: 'squad-os-paste-note',
+			text: 'Lines that start with these names were added to the message above them. Tap a name if it’s someone in the chat.',
+			attr: { id: 'squad-os-paste-maybe-note' },
+		});
+		// Labelled by the note: an aria-label would also show as a hover tooltip.
+		const row = this.namesEl.createDiv({ cls: 'squad-os-paste-names', attr: { role: 'group', 'aria-labelledby': 'squad-os-paste-maybe-note' } });
+		for (const name of names.slice(0, MAYBE_LIMIT)) {
+			new ButtonComponent(row).setButtonText(name).onClick(() => {
+				this.extraNames.push(name);
+				this.reparse();
+			});
 		}
 	}
 
@@ -247,11 +323,15 @@ export class PasteModal extends Modal {
 		this.busy = true;
 		this.addBtn.setDisabled(true).setButtonText('Saving…');
 		this.plugin.lastPasteAt = Date.now();
+		const group = this.group;
+		const named = this.groups.length > 1 ? ` to ${this.groupLabel()}` : '';
 		try {
-			const result = await this.plugin.source.appendMessages(messages);
+			const result = await this.plugin.source.appendMessages(group, messages);
 			this.plugin.lastPasteAt = Date.now();
 			this.plugin.saveFallbackSender(this.fallback);
-			let text = result.added ? `Added ${countLabel(result.added, 'message')}` : 'No new messages';
+			// The Chat app shows the group the messages went to.
+			this.plugin.selectGroup(group);
+			let text = result.added ? `Added ${countLabel(result.added, 'message')}${named}` : 'No new messages';
 			if (result.duplicates) text += `, skipped ${result.duplicates} already saved`;
 			text += '.';
 			if (result.replaced.length) text += ` The example chat for ${result.replaced.join(', ')} was moved to the trash.`;

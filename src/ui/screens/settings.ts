@@ -119,7 +119,7 @@ export class SettingsScreen extends Screen {
 		this.switchRow(startup, 'Open on start-up', 'Opens Squad OS when Obsidian starts.', p.openOnStartup, (v) => this.set({ openOnStartup: v }));
 
 		const data = group('Data');
-		this.buttonRow(data, 'Paste chat', 'Add messages copied from the group chat.', 'clipboard-paste', () => this.os.openPaste());
+		this.buttonRow(data, 'Paste chat', 'Add messages copied from a group chat.', 'clipboard-paste', () => this.os.openPaste());
 		this.buttonRow(data, 'Open Settings.md', 'These settings live in this note.', 'file-text', () => this.os.openNote(SETTINGS_PATH));
 		this.buttonRow(data, 'Remove example data', 'Moves the example chat and task notes to the trash.', 'trash-2', () => this.os.removeExamples());
 		this.buttonRow(data, 'Restore example data', 'Adds any missing starter notes. Never overwrites a note.', 'rotate-ccw', () => this.os.restoreExamples());

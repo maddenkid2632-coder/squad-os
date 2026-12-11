@@ -2,13 +2,13 @@
 // and metadata events, debounced so bursts of edits cause one refresh.
 
 import { App, EventRef, TAbstractFile, TFile, TFolder } from 'obsidian';
-import { BOTS_DIR, CHAT_DIR, FALLBACK_PALETTE, SQUAD, TASKS_DIR } from '../constants';
-import type { AppendResult, Bot, ChatMessage, DataChange, DataKind, DataSource, NewMessage, Task, TaskStatus } from '../types';
+import { BOTS_DIR, CHAT_DIR, CHAT_NAME, FALLBACK_PALETTE, SQUAD, TASKS_DIR } from '../constants';
+import type { AppendResult, Bot, ChatGroup, ChatMessage, DataChange, DataKind, DataSource, NewMessage, Task, TaskStatus } from '../types';
 import { normalizeHex, hashColor } from '../ui/color';
 import { appendMessages, newChatFile, parseChatFile } from './chatFormat';
 import { isYmd, parseDateLike, toYmd } from './dates';
 import { normKey } from './names';
-import { assertWritable, chatPath, kindOfPath, safeFileName } from './paths';
+import { assertWritable, chatPath, groupFolder, groupName, isGroupFolder, kindOfPath, safeFileName } from './paths';
 import { createIfMissing, editFile, editFrontmatter, ensureFolder, trashFile } from './vaultWrites';
 
 type Frontmatter = Record<string, unknown>;
@@ -161,27 +161,44 @@ export class MarkdownDataSource implements DataSource {
 		});
 	}
 
-	async listChatDates(): Promise<string[]> {
-		return this.markdownChildren(CHAT_DIR)
+	private mainGroup(): ChatGroup {
+		return { id: CHAT_DIR, name: CHAT_NAME, main: true };
+	}
+
+	/** Bot Squad, then one group per folder inside Squad OS/Chat. */
+	async listGroups(): Promise<ChatGroup[]> {
+		const folder = this.app.vault.getFolderByPath(CHAT_DIR);
+		const others = folder instanceof TFolder ? folder.children.filter((f): f is TFolder => f instanceof TFolder) : [];
+		const groups = others
+			.filter((f) => isGroupFolder(f.path))
+			.map((f): ChatGroup => ({ id: f.path, name: f.name, main: false }))
+			.sort((a, b) => a.name.localeCompare(b.name));
+		return [this.mainGroup(), ...groups];
+	}
+
+	async listChatDates(group: string): Promise<string[]> {
+		if (!isGroupFolder(group)) return [];
+		return this.markdownChildren(group)
 			.map((f) => f.basename)
 			.filter(isYmd)
 			.sort();
 	}
 
-	async getMessages(date: string): Promise<ChatMessage[]> {
-		const file = this.app.vault.getFileByPath(chatPath(date));
+	async getMessages(group: string, date: string): Promise<ChatMessage[]> {
+		if (!isGroupFolder(group)) return [];
+		const file = this.app.vault.getFileByPath(chatPath(date, group));
 		if (!file) return [];
 		const cached = this.chatCache.get(file.path);
 		if (cached && cached.mtime === file.stat.mtime && cached.size === file.stat.size) return cached.messages;
 		const content = await this.app.vault.cachedRead(file);
-		const messages = parseChatFile(content, date, file.path);
+		const messages = parseChatFile(content, date, file.path, group);
 		this.chatCache.set(file.path, { mtime: file.stat.mtime, size: file.stat.size, messages });
 		return messages;
 	}
 
-	/** Modification and creation time of a day file, or 0. */
-	dayInfo(date: string): { mtime: number; ctime: number } {
-		const file = this.app.vault.getFileByPath(chatPath(date));
+	/** Modification and creation time of a group's day file, or 0. */
+	dayInfo(group: string, date: string): { mtime: number; ctime: number } {
+		const file = isGroupFolder(group) ? this.app.vault.getFileByPath(chatPath(date, group)) : null;
 		return { mtime: file?.stat.mtime ?? 0, ctime: file?.stat.ctime ?? 0 };
 	}
 
@@ -270,8 +287,21 @@ export class MarkdownDataSource implements DataSource {
 		});
 	}
 
-	appendMessages(messages: NewMessage[]): Promise<AppendResult> {
+	/** Makes the folder for a group chat (it is kept if it already exists). */
+	createGroup(name: string): Promise<ChatGroup> {
 		return this.queue(async () => {
+			const folder = assertWritable(groupFolder(name));
+			await ensureFolder(this.app, CHAT_DIR);
+			await ensureFolder(this.app, folder);
+			return { id: folder, name: groupName(folder), main: false };
+		});
+	}
+
+	appendMessages(group: string, messages: NewMessage[]): Promise<AppendResult> {
+		return this.queue(async () => {
+			if (!isGroupFolder(group)) throw new Error(`Not a Squad OS chat folder: ${group}`);
+			const folder = assertWritable(group);
+			const title = groupName(folder);
 			const byDate = new Map<string, NewMessage[]>();
 			for (const m of messages) {
 				const list = byDate.get(m.date) ?? [];
@@ -282,10 +312,13 @@ export class MarkdownDataSource implements DataSource {
 			let duplicates = 0;
 			const dates: string[] = [];
 			const replaced: string[] = [];
-			if (byDate.size) await ensureFolder(this.app, CHAT_DIR);
+			if (byDate.size) {
+				await ensureFolder(this.app, CHAT_DIR);
+				if (folder !== CHAT_DIR) await ensureFolder(this.app, folder);
+			}
 			for (const [date, list] of [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b))) {
 				if (!isYmd(date)) continue;
-				const path = assertWritable(chatPath(date));
+				const path = assertWritable(chatPath(date, folder));
 				let existing = this.app.vault.getFileByPath(path);
 				// Real messages never mix with example ones: the example day
 				// note goes to the trash (recoverable) and a fresh file is made.
@@ -295,13 +328,13 @@ export class MarkdownDataSource implements DataSource {
 					existing = null;
 				}
 				if (!existing) {
-					const result = appendMessages(null, date, list);
-					if (result.added) await createIfMissing(this.app, path, result.content || newChatFile(date));
+					const result = appendMessages(null, date, list, title);
+					if (result.added) await createIfMissing(this.app, path, result.content || newChatFile(date, title));
 					added += result.added;
 					duplicates += result.duplicates;
 				} else {
 					await editFile(this.app, existing, (data) => {
-						const result = appendMessages(data, date, list);
+						const result = appendMessages(data, date, list, title);
 						added += result.added;
 						duplicates += result.duplicates;
 						return result.content;

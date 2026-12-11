@@ -2,6 +2,7 @@
 // changed since Squad OS was last open.
 
 import { relativeTime, toYmd } from '../data/dates';
+import { groupName } from '../data/paths';
 import type { Notifications } from '../data/store';
 import type { ChatMessage } from '../types';
 import type { OsContext } from './context';
@@ -78,27 +79,30 @@ export class NotificationPanel {
 		}
 		if (n.messages.length) {
 			const section = this.section(countLabel(n.messages.length, 'new message'));
-			const groups = new Map<string, ChatMessage[]>();
+			// One row per bot in each group, newest first.
+			const rows = new Map<string, ChatMessage[]>();
 			for (const m of n.messages) {
-				const id = store.botFor(m.sender).id;
-				const g = groups.get(id) ?? [];
-				g.push(m);
-				groups.set(id, g);
+				const key = `${m.group}|${store.botFor(m.sender).id}`;
+				const row = rows.get(key) ?? [];
+				row.push(m);
+				rows.set(key, row);
 			}
-			for (const msgs of groups.values()) {
+			const showGroup = store.groups.length > 1;
+			for (const msgs of rows.values()) {
 				const latest = msgs[0];
 				const oldest = msgs[msgs.length - 1];
 				if (!latest || !oldest) continue;
 				const bot = store.botFor(latest.sender);
-				const b = this.item(section, `${bot.name}: ${countLabel(msgs.length, 'new message')}. ${latest.text}`, () =>
-					this.go(() => this.os.navigate('chat', { messageId: oldest.id, date: oldest.date })),
+				const count = countLabel(msgs.length, 'new message') + (showGroup ? ` in ${store.group(latest.group)?.name ?? groupName(latest.group)}` : '');
+				const b = this.item(section, `${bot.name}: ${count}. ${latest.text}`, () =>
+					this.go(() => this.os.navigate('chat', { group: oldest.group, messageId: oldest.id, date: oldest.date })),
 				);
 				avatar(b, bot, 'sm');
 				const main = b.createSpan({ cls: 'sq-notif-main', attr: { 'aria-hidden': 'true' } });
 				const top = main.createSpan({ cls: 'sq-notif-top' });
 				top.createSpan({ cls: 'sq-notif-name', text: bot.name });
 				top.createSpan({ cls: 'sq-notif-time', text: relativeTime(latest.ts) });
-				main.createSpan({ cls: 'sq-notif-count', text: countLabel(msgs.length, 'new message') });
+				main.createSpan({ cls: 'sq-notif-count', text: count });
 				main.createSpan({ cls: 'sq-notif-text', text: latest.text });
 			}
 		}

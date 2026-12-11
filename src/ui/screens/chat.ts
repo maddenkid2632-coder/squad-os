@@ -1,12 +1,13 @@
-// Chat: the group chat as bubbles, with day dividers, search, a bot filter,
-// jump to date and a virtualised list so long histories stay smooth.
+// Chat: a group chat as bubbles, with a switch between groups, day dividers,
+// search, a bot filter, jump to date and a virtualised list so long
+// histories stay smooth.
 
 import { toYmd } from '../../data/dates';
 import type { DataKind } from '../../types';
 import { buildChatRows, type ChatRow } from '../chatRows';
 import { appBar, Screen, type NavParams, type OsContext } from '../context';
 import { avatar, button, emptyState, icon, isElement, richText, skeleton } from '../dom';
-import { dayLabel, timeLabel } from '../format';
+import { countLabel, dayLabel, timeLabel } from '../format';
 import { swallowReleaseClick } from '../gestures';
 import { botColors, mineColors } from '../themes';
 import { VirtualList } from '../virtualList';
@@ -38,6 +39,10 @@ export class ChatScreen extends Screen {
 	private pillTimer = 0;
 	private searchTimer = 0;
 	private lastUserScroll = 0;
+	private titleEl: HTMLElement | null = null;
+	private groupBar: HTMLElement | null = null;
+	/** The group on screen, to notice when another one is chosen. */
+	private shownGroup = '';
 
 	constructor(os: OsContext, params: NavParams = {}) {
 		super(os, 'chat', params);
@@ -61,8 +66,21 @@ export class ChatScreen extends Screen {
 		return t;
 	}
 
+	/** The group being shown: the store keeps the choice for every screen. */
+	private get group(): string {
+		return this.os.store.currentGroup;
+	}
+
+	private get groupName(): string {
+		return this.os.store.group(this.group)?.name ?? 'Chat';
+	}
+
 	render(): void {
+		this.takeGroupParam();
 		if (!this.built) this.build();
+		this.shownGroup = this.group;
+		this.renderGroups();
+		this.revealGroup();
 		this.renderChips();
 		this.refresh('bottom');
 		void this.applyJump();
@@ -70,7 +88,12 @@ export class ChatScreen extends Screen {
 
 	update(kinds: ReadonlySet<DataKind>): void {
 		if (!this.built) return;
+		if (this.shownGroup !== this.group) {
+			this.enterGroup();
+			return;
+		}
 		if (kinds.has('chat') || kinds.has('bots') || kinds.has('settings')) {
+			this.renderGroups();
 			this.renderChips();
 			this.refresh('follow');
 		}
@@ -78,9 +101,12 @@ export class ChatScreen extends Screen {
 
 	setParams(params: NavParams): void {
 		this.params = params;
+		this.takeGroupParam();
+		if (this.shownGroup !== this.group) this.enterGroup();
 		if (params.botIds) {
 			this.filter = new Set(params.botIds);
 			this.filterOpen = this.filter.size > 0;
+			this.filterBtn?.setAttr('aria-pressed', String(this.filterOpen));
 		}
 		this.renderChips();
 		this.refresh('bottom');
@@ -88,21 +114,83 @@ export class ChatScreen extends Screen {
 	}
 
 	onShow(): void {
-		if (this.dirty) {
+		if (this.shownGroup !== this.group) {
 			this.dirty = false;
+			this.enterGroup();
+		} else if (this.dirty) {
+			this.dirty = false;
+			this.renderGroups();
 			this.renderChips();
 			this.refresh('follow');
 		}
 	}
 
+	/** Navigation can ask for a group (an alert, a bot's messages). */
+	private takeGroupParam(): void {
+		const { group } = this.params;
+		if (!group) return;
+		this.params = { ...this.params, group: undefined };
+		this.os.selectGroup(group);
+	}
+
+	/** Shows the chosen group from its newest message, without the old group's filter. */
+	private enterGroup(): void {
+		this.shownGroup = this.group;
+		this.filter.clear();
+		this.messageCount = -1;
+		this.setUnseen(0);
+		this.titleEl?.setText(this.groupName);
+		this.renderGroups();
+		this.revealGroup();
+		this.renderChips();
+		if (this.query.trim()) void this.setQuery(this.query);
+		else this.refresh('bottom');
+	}
+
+	private switchGroup(id: string): void {
+		if (id === this.group) return;
+		this.os.feedback('select');
+		this.os.selectGroup(id);
+		if (this.shownGroup !== this.group) this.enterGroup();
+	}
+
+	private renderGroups(): void {
+		const bar = this.groupBar;
+		if (!bar) return;
+		const { groups } = this.os.store;
+		bar.empty();
+		bar.hidden = groups.length < 2;
+		if (bar.hidden) return;
+		for (const g of groups) {
+			const on = g.id === this.group;
+			const b = button(bar, { label: g.name, text: g.name, cls: on ? 'sq-segment is-active' : 'sq-segment', onClick: () => this.switchGroup(g.id) });
+			b.setAttr('aria-current', on ? 'true' : 'false');
+		}
+	}
+
+	/** Scrolls the group switch so the chosen group is in view. */
+	private revealGroup(): void {
+		const bar = this.groupBar;
+		const active = bar?.querySelector<HTMLElement>('.sq-segment.is-active');
+		if (!bar || !active || bar.clientWidth === 0 || bar.scrollWidth <= bar.clientWidth) return;
+		bar.scrollLeft = Math.max(0, active.offsetLeft - (bar.clientWidth - active.offsetWidth) / 2);
+	}
+
 	private build(): void {
 		this.built = true;
-		const bar = appBar(this.el, this.os, 'Bot Squad');
+		const bar = appBar(this.el, this.os, this.groupName);
 		this.subtitle = bar.subtitle;
+		this.titleEl = bar.el.querySelector<HTMLElement>('.sq-appbar-title');
 		this.searchBtn = button(bar.actions, { label: 'Search messages', icon: 'search', cls: 'sq-icon-btn', pressed: false, onClick: () => this.toggleSearch() });
 		this.filterBtn = button(bar.actions, { label: 'Filter by bot', icon: 'filter', cls: 'sq-icon-btn', pressed: this.filterOpen, onClick: () => this.toggleFilter() });
 		button(bar.actions, { label: 'Jump to date', icon: 'calendar', cls: 'sq-icon-btn', onClick: () => this.openJump() });
 		button(bar.actions, { label: 'Paste chat', icon: 'clipboard-paste', cls: 'sq-icon-btn', onClick: () => this.os.openPaste() });
+
+		this.groupBar = this.el.createDiv({
+			cls: 'sq-segments sq-chat-groups sq-glass',
+			attr: { role: 'group', 'aria-label': 'Group chats', 'data-sq-hscroll': '' },
+		});
+		this.groupBar.hidden = true;
 
 		const search = this.el.createDiv({ cls: 'sq-chat-search sq-glass' });
 		search.hidden = true;
@@ -194,7 +282,7 @@ export class ChatScreen extends Screen {
 				el.createSpan({ text: 'Loading earlier days…' });
 			} else {
 				icon(el, 'sparkles');
-				const first = store.dates[0];
+				const first = store.datesOf(this.group)[0];
 				el.createSpan({ text: first ? `Start of the chat · ${dayLabel(first, toYmd(new Date()), locale)}` : 'Start of the chat' });
 			}
 			return el;
@@ -243,13 +331,14 @@ export class ChatScreen extends Screen {
 			for (let i = 0; i < 6; i++) skeleton(this.emptyEl, i % 2 ? 'sq-skel-bubble is-right' : 'sq-skel-bubble');
 			return;
 		}
-		const messages = store.messages();
+		const group = this.group;
+		const messages = store.messages(group);
 		const me = this.os.prefs.prefs.me;
 		this.rows = buildChatRows(messages, {
 			idOf: (s) => store.botFor(s).id,
 			isMine: (s) => store.isMe(s, me),
-			isExampleDay: (d) => store.isExampleDay(d),
-			hasOlder: store.hasOlder(),
+			isExampleDay: (d) => store.isExampleDay(group, d),
+			hasOlder: store.hasOlder(group),
 			senders: this.filter,
 			query: this.query,
 		});
@@ -257,7 +346,13 @@ export class ChatScreen extends Screen {
 		this.emptyEl.empty();
 		this.emptyEl.hidden = shown > 0;
 		if (!messages.length) {
-			emptyState(this.emptyEl, 'messages-square', 'No messages yet', 'Copy messages from the group chat and paste them here. They are saved as notes in Squad OS/Chat.');
+			const main = store.group(group)?.main ?? true;
+			emptyState(
+				this.emptyEl,
+				'messages-square',
+				main ? 'No messages yet' : `No messages in ${this.groupName} yet`,
+				`Copy messages from the ${main ? 'group' : this.groupName} chat and paste them here. They are saved as notes in ${group}.`,
+			);
 			button(this.emptyEl, { label: 'Paste chat', text: 'Paste chat', icon: 'clipboard-paste', cls: 'sq-pill is-accent', onClick: () => this.os.openPaste() });
 		} else if (!shown) {
 			emptyState(this.emptyEl, 'search', 'Nothing matches', this.query ? `No messages contain “${this.query.trim()}”.` : 'No messages from the selected bots.');
@@ -273,9 +368,10 @@ export class ChatScreen extends Screen {
 
 	private updateSubtitle(shown: number): void {
 		const { store } = this.os;
-		const parts = [`${store.bots.length} members`];
+		const members = store.groupSenders(this.group);
+		const parts = [members.length ? countLabel(members.length, 'member') : 'No messages yet'];
 		if (this.filter.size) {
-			const names = store.allSenders().filter((b) => this.filter.has(b.id)).map((b) => b.name);
+			const names = members.filter((b) => this.filter.has(b.id)).map((b) => b.name);
 			parts.push(names.length > 2 ? `${names.length} bots selected` : names.join(', '));
 		}
 		this.subtitle?.setText(parts.join(' · '));
@@ -306,9 +402,10 @@ export class ChatScreen extends Screen {
 
 	private loadOlder(): void {
 		const { store } = this.os;
-		if (this.loadingOlder || !store.hasOlder()) return;
+		const group = this.group;
+		if (this.loadingOlder || !store.hasOlder(group)) return;
 		this.loadingOlder = true;
-		void store.loadOlder().finally(() => {
+		void store.loadOlder(group).finally(() => {
 			this.loadingOlder = false;
 		});
 	}
@@ -329,9 +426,11 @@ export class ChatScreen extends Screen {
 	}
 
 	private async setQuery(q: string): Promise<void> {
-		if (q.trim() && !this.os.store.allLoaded) {
+		const group = this.group;
+		if (q.trim() && !this.os.store.allLoaded(group)) {
 			this.resultEl?.setText('Searching all days…');
-			await this.os.store.loadAll();
+			await this.os.store.loadAll(group);
+			if (group !== this.group) return;
 		}
 		this.query = q;
 		this.refresh('bottom');
@@ -359,7 +458,14 @@ export class ChatScreen extends Screen {
 			this.renderChips();
 			this.refresh('bottom');
 		});
-		for (const bot of this.os.store.allSenders()) {
+		const { store } = this.os;
+		const senders = store.groupSenders(this.group);
+		// A bot picked from its profile keeps a chip here even if it hasn't spoken in this group.
+		for (const id of this.filter) {
+			const picked = senders.some((b) => b.id === id) ? undefined : store.bots.find((b) => b.id === id);
+			if (picked) senders.push(picked);
+		}
+		for (const bot of senders) {
 			const on = this.filter.has(bot.id);
 			const chip = button(bar, { label: bot.name, cls: 'sq-chip-btn', pressed: on });
 			avatar(chip, bot, 'xs');
@@ -372,15 +478,17 @@ export class ChatScreen extends Screen {
 		if (this.filter.has(id)) this.filter.delete(id);
 		else this.filter.add(id);
 		this.renderChips();
-		if (!this.os.store.allLoaded) await this.os.store.loadAll();
-		this.refresh('bottom');
+		const group = this.group;
+		if (!this.os.store.allLoaded(group)) await this.os.store.loadAll(group);
+		if (group === this.group) this.refresh('bottom');
 	}
 
 	private openJump(): void {
 		const { store, locale } = this.os;
 		const today = toYmd(new Date());
-		const first = store.dates[0];
-		const last = store.dates[store.dates.length - 1];
+		const dates = store.datesOf(this.group);
+		const first = dates[0];
+		const last = dates[dates.length - 1];
 		this.os.sheet({
 			title: 'Jump to date',
 			subtitle: first ? `Messages from ${dayLabel(first, today, locale)} to ${dayLabel(last ?? today, today, locale)}` : 'No messages yet',
@@ -400,7 +508,7 @@ export class ChatScreen extends Screen {
 					},
 				});
 				const quick = el.createDiv({ cls: 'sq-quick-dates' });
-				const recent = store.dates.slice(-6).reverse();
+				const recent = dates.slice(-6).reverse();
 				for (const d of recent) {
 					button(quick, {
 						label: dayLabel(d, today, locale),
@@ -429,7 +537,7 @@ export class ChatScreen extends Screen {
 	}
 
 	private async jumpTo(date: string): Promise<void> {
-		await this.os.store.loadFrom(date);
+		await this.os.store.loadFrom(this.group, date);
 		this.refresh('keep');
 		const target = this.rows.find((r) => r.kind === 'day' && r.date >= date);
 		if (target && this.list?.scrollToKey(target.key, 'start')) {
@@ -446,7 +554,7 @@ export class ChatScreen extends Screen {
 		if (!messageId && !date) return;
 		this.params = { ...this.params, messageId: undefined, date: undefined };
 		if (messageId) {
-			await this.os.store.loadFrom(date ?? '0000-00-00');
+			await this.os.store.loadFrom(this.group, date ?? '0000-00-00');
 			this.refresh('keep');
 			if (this.list?.scrollToKey(messageId, 'center')) {
 				this.flash(messageId);
@@ -550,7 +658,7 @@ export class ChatScreen extends Screen {
 						this.filterOpen = !only;
 						this.filterBtn?.setAttr('aria-pressed', String(this.filterOpen));
 						this.renderChips();
-						void this.os.store.loadAll().then(() => this.refresh('bottom'));
+						void this.os.store.loadAll(this.group).then(() => this.refresh('bottom'));
 					},
 				},
 			],

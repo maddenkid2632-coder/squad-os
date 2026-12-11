@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countLabel, dayLabel, greeting, initials, timeLabel } from '../src/ui/format';
+import { countLabel, dayLabel, greeting, initials, listLabel, timeLabel } from '../src/ui/format';
 
 test('initials use the first letters, keeping a trailing number', () => {
 	assert.equal(initials('leader Bot'), 'LB');
@@ -39,4 +39,11 @@ test('countLabel pluralises', () => {
 	assert.equal(countLabel(1, 'message'), '1 message');
 	assert.equal(countLabel(3, 'message'), '3 messages');
 	assert.equal(countLabel(0, 'reply', 'replies'), '0 replies');
+});
+
+test('listLabel joins names the way a sentence would', () => {
+	assert.equal(listLabel([]), '');
+	assert.equal(listLabel(['Bot Squad']), 'Bot Squad');
+	assert.equal(listLabel(['Bot Squad', 'X Insider']), 'Bot Squad and X Insider');
+	assert.equal(listLabel(['A', 'B', 'C']), 'A, B and C');
 });

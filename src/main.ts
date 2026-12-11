@@ -1,13 +1,13 @@
-// Squad OS: a phone-first mini OS for the Bot Squad group chat, built from
+// Squad OS: a phone-first mini OS for the Bot Squad group chats, built from
 // notes in the vault. Mobile safe: no Node, Electron or fs APIs; every file
 // goes through app.vault and the metadata cache.
 
 import { Notice, Plugin, type TFile, type WorkspaceLeaf } from 'obsidian';
 import { Haptics } from './audio/haptics';
 import { SoundEngine } from './audio/sound';
-import { ROOT_DIR, SETTINGS_PATH, VIEW_TYPE } from './constants';
-import { isYmd } from './data/dates';
+import { CHAT_DIR, ROOT_DIR, SETTINGS_PATH, STARTER_GROUPS, VIEW_TYPE } from './constants';
 import { MarkdownDataSource } from './data/markdownSource';
+import { isGroupFolder, parseDayKey } from './data/paths';
 import { findExampleFiles, removeExampleFiles, seedExampleData } from './data/seed';
 import { SquadStore, type Baseline } from './data/store';
 import { PrefsStore, prefsToYaml } from './settings/prefs';
@@ -16,11 +16,14 @@ import { ConfirmModal } from './ui/confirmModal';
 import { countLabel } from './ui/format';
 import { PasteModal } from './ui/pasteModal';
 import { SquadOSView } from './ui/view';
+import type { ChatGroup } from './types';
 
 // Small bits of state kept in Obsidian's vault-specific local storage, so
 // nothing is written outside the Squad OS folder.
 const BASELINE_KEY = 'squad-os-baseline';
 const FALLBACK_KEY = 'squad-os-fallback-sender';
+const GROUP_KEY = 'squad-os-chat-group';
+const STARTER_GROUPS_KEY = 'squad-os-starter-groups';
 
 export default class SquadOSPlugin extends Plugin {
 	source!: MarkdownDataSource;
@@ -86,11 +89,32 @@ export default class SquadOSPlugin extends Plugin {
 				const created = await seedExampleData(this.app, prefsToYaml(this.prefs.prefs));
 				if (created) new Notice(`Squad OS added ${countLabel(created, 'starter note')} to the “${ROOT_DIR}” folder, marked EXAMPLE DATA.`);
 			}
+			await this.addStarterGroups();
 			if (this.prefs.prefs.openOnStartup) void this.activateView();
 		} catch (error) {
 			console.error('Squad OS: start-up failed', error);
 			new Notice('Squad OS could not finish starting. Try reloading Obsidian.');
 		}
+	}
+
+	/**
+	 * Makes the folder of each starter group once. Done groups are remembered,
+	 * so a group whose folder the owner deletes is not brought back.
+	 */
+	private async addStarterGroups(): Promise<void> {
+		const raw: unknown = this.app.loadLocalStorage(STARTER_GROUPS_KEY);
+		const done = new Set(Array.isArray(raw) ? raw.filter((v): v is string => typeof v === 'string') : []);
+		const todo = STARTER_GROUPS.filter((name) => !done.has(name));
+		if (!todo.length) return;
+		try {
+			for (const name of todo) {
+				await this.source.createGroup(name);
+				done.add(name);
+			}
+		} catch (error) {
+			console.error('Squad OS: could not add a group folder', error);
+		}
+		this.app.saveLocalStorage(STARTER_GROUPS_KEY, [...done]);
 	}
 
 	private applyAudioPrefs(): void {
@@ -125,6 +149,7 @@ export default class SquadOSPlugin extends Plugin {
 	getStore(): SquadStore {
 		if (!this.store) {
 			const store = new SquadStore(this.source);
+			store.selectGroup(this.loadChatGroup() ?? CHAT_DIR);
 			this.store = store;
 			this.storeInit = store.init().catch((error) => {
 				console.error('Squad OS: could not load data', error);
@@ -146,8 +171,8 @@ export default class SquadOSPlugin extends Plugin {
 		if (typeof since !== 'number' || !Number.isFinite(since) || since <= 0) return null;
 		const clean: Record<string, number> = {};
 		if (seen && typeof seen === 'object') {
-			for (const [date, count] of Object.entries(seen as Record<string, unknown>)) {
-				if (isYmd(date) && typeof count === 'number' && count >= 0) clean[date] = count;
+			for (const [key, count] of Object.entries(seen as Record<string, unknown>)) {
+				if (parseDayKey(key) && typeof count === 'number' && count >= 0) clean[key] = count;
 			}
 		}
 		return { since, seen: clean };
@@ -164,6 +189,32 @@ export default class SquadOSPlugin extends Plugin {
 
 	saveFallbackSender(name: string): void {
 		this.app.saveLocalStorage(FALLBACK_KEY, name);
+	}
+
+	private loadChatGroup(): string | null {
+		const raw: unknown = this.app.loadLocalStorage(GROUP_KEY);
+		return typeof raw === 'string' && isGroupFolder(raw) ? raw : null;
+	}
+
+	/** The group the Chat app shows, which Paste chat also starts with. */
+	currentGroup(): string {
+		return this.store?.currentGroup ?? this.loadChatGroup() ?? CHAT_DIR;
+	}
+
+	selectGroup(id: string): void {
+		this.app.saveLocalStorage(GROUP_KEY, id);
+		this.store?.selectGroup(id);
+	}
+
+	/** Groups the open views know about (empty until Squad OS has loaded). */
+	knownGroups(): ChatGroup[] {
+		return this.store?.loaded ? this.store.groups : [];
+	}
+
+	/** People with no profile who have spoken in a group, in the loaded days. */
+	pastSenders(group: string): string[] {
+		if (!this.store?.loaded) return [];
+		return this.store.groupSenders(group).filter((b) => !b.path).map((b) => b.name);
 	}
 
 	// ---- actions ----------------------------------------------------------------

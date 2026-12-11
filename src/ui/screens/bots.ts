@@ -5,7 +5,7 @@ import { relativeTime } from '../../data/dates';
 import type { Bot } from '../../types';
 import { appBar, Screen, type OsContext } from '../context';
 import { avatar, button, emptyState, skeleton, statusClass, statusText } from '../dom';
-import { countLabel } from '../format';
+import { countLabel, listLabel } from '../format';
 import { attachLongPress } from '../gestures';
 import type { SheetAction } from '../overlays';
 import { sparkline } from '../sparkline';
@@ -96,7 +96,9 @@ export class BotsScreen extends Screen {
 		} else if (store.canWriteBots) {
 			actions.push({ label: 'Create profile note', icon: 'user-plus', onClick: () => void this.createProfile(bot) });
 		}
-		actions.push({ label: 'View messages', icon: 'messages-square', onClick: () => this.os.navigate('chat', { botIds: [bot.id] }) });
+		// Opens the group the bot spoke in last.
+		const groups = store.groupsOf(bot.id);
+		actions.push({ label: 'View messages', icon: 'messages-square', onClick: () => this.os.navigate('chat', { group: groups[0], botIds: [bot.id] }) });
 		if (bot.path && store.canWriteBots) {
 			for (const s of STATUSES) {
 				actions.push({
@@ -115,6 +117,10 @@ export class BotsScreen extends Screen {
 				avatar(row, bot, 'lg');
 				const info = row.createDiv({ cls: 'sq-sheet-bot-info' });
 				info.createDiv({ text: countLabel(store.countsByBot().get(bot.id) ?? 0, 'message') });
+				if (store.groups.length > 1 && groups.length) {
+					const names = groups.map((id) => store.group(id)?.name ?? id);
+					info.createDiv({ cls: 'sq-muted', text: `Talks in ${listLabel(names)}` });
+				}
 				if (bot.aliases.length) info.createDiv({ cls: 'sq-muted', text: `Also known as ${bot.aliases.join(', ')}` });
 				if (bot.path) info.createDiv({ cls: 'sq-muted', text: bot.path });
 			},

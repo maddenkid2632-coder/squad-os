@@ -94,7 +94,7 @@ export class SquadSettingTab extends PluginSettingTab {
 			);
 		new Setting(containerEl)
 			.setName('Paste chat')
-			.setDesc('Add messages copied from the group chat.')
+			.setDesc('Add messages copied from a group chat.')
 			.addButton((b) =>
 				b
 					.setButtonText('Paste chat')

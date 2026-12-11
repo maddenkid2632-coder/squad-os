@@ -293,6 +293,17 @@
 	white-space: nowrap;
 }
 
+.squad-os .sq-mini-group {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	color: var(--sq-text-3);
+	font-size: 12px;
+	line-height: 19px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .squad-os .sq-mini-time {
 	flex: none;
 	color: var(--sq-text-3);
@@ -942,6 +953,31 @@
 	font-variant-numeric: tabular-nums;
 }
 
+/* Chat's group switch scrolls sideways once the names don't fit. */
+.squad-os .sq-chat-groups {
+	position: relative;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	scrollbar-width: none;
+}
+
+.squad-os .sq-chat-groups::-webkit-scrollbar {
+	display: none;
+}
+
+.squad-os .sq-chat-groups .sq-segment {
+	flex: 1 0 auto;
+	max-width: 70%;
+	padding: 0 14px;
+}
+
+.squad-os .sq-chat-groups .sq-btn-text {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .squad-os .sq-board {
 	position: relative;
 	display: flex;
@@ -1400,6 +1436,11 @@
 
 	.squad-os .sq-segments {
 		display: none;
+	}
+
+	/* The board's column switch goes on wide screens; the group switch stays. */
+	.squad-os .sq-segments.sq-chat-groups {
+		display: flex;
 	}
 }
 

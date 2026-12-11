@@ -1,6 +1,7 @@
 // Home: live clock, widgets and the dock.
 
 import { addDays, relativeTime, toYmd, ymdToDate } from '../../data/dates';
+import { groupName } from '../../data/paths';
 import type { ChatMessage } from '../../types';
 import { appById, DOCK_APPS } from '../apps';
 import { Screen, type OsContext } from '../context';
@@ -76,7 +77,7 @@ export class HomeScreen extends Screen {
 
 	private hasExamples(): boolean {
 		const { store } = this.os;
-		return store.tasks.some((t) => t.example) || [...store.days.keys()].some((d) => store.isExampleDay(d));
+		return store.tasks.some((t) => t.example) || store.hasExampleChat();
 	}
 
 	private renderBanner(parent: HTMLElement): void {
@@ -126,8 +127,9 @@ export class HomeScreen extends Screen {
 
 	private renderLatest(grid: HTMLElement): void {
 		const { store } = this.os;
+		// Opens the group the newest message is in.
 		const { extra, body } = this.widget(grid, 'is-wide sq-w-latest', 'Latest messages', 'messages-square', 'Open chat', (o) =>
-			this.os.navigate('chat', {}, o),
+			this.os.navigate('chat', { group: store.newestGroup() }, o),
 		);
 		button(extra, { label: 'Paste chat', icon: 'clipboard-paste', cls: 'sq-icon-btn is-small', onClick: () => this.os.openPaste() });
 		if (!store.loaded) {
@@ -136,15 +138,16 @@ export class HomeScreen extends Screen {
 		}
 		const latest = store.latest(3).reverse();
 		if (!latest.length) {
-			body.createDiv({ cls: 'sq-widget-empty', text: 'No messages yet. Paste a chunk of the group chat to get started.' });
+			body.createDiv({ cls: 'sq-widget-empty', text: 'No messages yet. Paste a chunk of a group chat to get started.' });
 			return;
 		}
-		if (latest.some((m) => store.isExampleDay(m.date))) extra.prepend(createSpan({ cls: 'sq-chip is-example', text: 'Example' }));
+		if (latest.some((m) => store.isExampleMessage(m))) extra.prepend(createSpan({ cls: 'sq-chip is-example', text: 'Example' }));
 		const now = Date.now();
-		for (const m of latest) this.messageRow(body, m, now);
+		const showGroup = store.groups.length > 1;
+		for (const m of latest) this.messageRow(body, m, now, showGroup);
 	}
 
-	private messageRow(parent: HTMLElement, m: ChatMessage, now: number): void {
+	private messageRow(parent: HTMLElement, m: ChatMessage, now: number, showGroup: boolean): void {
 		const bot = this.os.store.botFor(m.sender);
 		const colors = botColors(bot.color, this.os.palette);
 		const row = parent.createDiv({ cls: 'sq-mini-msg' });
@@ -152,6 +155,7 @@ export class HomeScreen extends Screen {
 		const main = row.createDiv({ cls: 'sq-mini-main' });
 		const top = main.createDiv({ cls: 'sq-mini-top' });
 		top.createSpan({ cls: 'sq-mini-name', text: bot.name }).setCssProps({ '--sq-c-name': colors.name });
+		if (showGroup) top.createSpan({ cls: 'sq-mini-group', text: `in ${this.os.store.group(m.group)?.name ?? groupName(m.group)}` });
 		top.createSpan({ cls: 'sq-mini-time', text: relativeTime(m.ts, now) });
 		main.createDiv({ cls: 'sq-mini-text', text: m.text.split('\n')[0] ?? '' });
 	}
@@ -207,9 +211,11 @@ export class HomeScreen extends Screen {
 
 	private renderToday(grid: HTMLElement): void {
 		const { store } = this.os;
-		const { body } = this.widget(grid, 'is-wide sq-w-today', 'Today', 'activity', 'Open today’s chat', (o) =>
-			this.os.navigate('chat', { date: toYmd(new Date()) }, o),
-		);
+		// Opens today in the group with the newest message today.
+		const { body } = this.widget(grid, 'is-wide sq-w-today', 'Today', 'activity', 'Open today’s chat', (o) => {
+			const date = toYmd(new Date());
+			this.os.navigate('chat', { date, group: store.newestGroup(date) }, o);
+		});
 		if (!store.loaded) {
 			skeleton(body, 'sq-skel-line');
 			skeleton(body, 'sq-skel-bars');
@@ -230,7 +236,7 @@ export class HomeScreen extends Screen {
 		stat(String(done), done === 1 ? 'task done' : 'tasks done');
 
 		const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
-		const counts = days.map((d) => store.days.get(d)?.length ?? 0);
+		const counts = days.map((d) => store.messagesOn(d).length);
 		const labels = days.map((d) => ymdToDate(d).toLocaleDateString(this.os.locale, { weekday: 'narrow' }));
 		bars(body, counts, labels, `Messages per day this week: ${counts.join(', ')}`);
 		if (!todays.length) {

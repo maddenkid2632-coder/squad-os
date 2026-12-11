@@ -95,6 +95,19 @@ test('appendMessages skips messages already in the file and repeats in the batch
 	assert.equal(result.content, '- 09:14 **Bot 1**: hi\n- 09:15 **leader Bot**: yo\n');
 });
 
+test('a new chat file for another group is titled with that group', () => {
+	const result = appendMessages(null, DATE, [{ time: '09:00', sender: 'Insider 1', text: 'gm' }], 'X Insider');
+	assert.match(result.content, /^# X Insider — 2026-12-11$/m);
+	assert.match(appendMessages(null, DATE, [{ time: '09:00', sender: 'Bot 1', text: 'gm' }]).content, /^# Bot Squad — 2026-12-11$/m);
+});
+
+test('parseChatFile tags each message with its group', () => {
+	const xi = parseChatFile(sample, DATE, 'Squad OS/Chat/X Insider/2026-12-11.md', 'Squad OS/Chat/X Insider');
+	assert.ok(xi.length > 0);
+	assert.ok(xi.every((m) => m.group === 'Squad OS/Chat/X Insider'));
+	assert.equal(parseChatFile(sample, DATE, PATH)[0]?.group, 'Squad OS/Chat');
+});
+
 test('appendMessages leaves a blank line after a trailing paragraph', () => {
 	const result = appendMessages('Some notes', DATE, [{ time: '09:14', sender: 'Bot 1', text: 'hi' }]);
 	assert.equal(result.content, 'Some notes\n\n- 09:14 **Bot 1**: hi\n');

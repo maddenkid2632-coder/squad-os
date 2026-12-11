@@ -16,8 +16,18 @@ export interface Bot {
 	example: boolean;
 }
 
+/** A group chat. Its id is the folder that holds its day notes. */
+export interface ChatGroup {
+	id: string;
+	name: string;
+	/** Bot Squad, whose day notes sit directly in Squad OS/Chat. */
+	main: boolean;
+}
+
 export interface ChatMessage {
 	id: string;
+	/** Id of the group the message belongs to. */
+	group: string;
 	/** Local date "YYYY-MM-DD". */
 	date: string;
 	/** Local time "HH:MM" (24h). */
@@ -75,20 +85,24 @@ export interface AppendResult {
  */
 export interface DataSource {
 	getBots(): Promise<Bot[]>;
-	getMessages(date: string): Promise<ChatMessage[]>;
+	/** Every group chat, the main one (Bot Squad) first. */
+	listGroups(): Promise<ChatGroup[]>;
+	getMessages(group: string, date: string): Promise<ChatMessage[]>;
 	getTasks(): Promise<Task[]>;
 	/** Subscribe to changes. Returns an unsubscribe function. */
 	onChange(listener: (change: DataChange) => void): () => void;
-	/** Dates ("YYYY-MM-DD") that have chat messages, oldest first. */
-	listChatDates(): Promise<string[]>;
+	/** Dates ("YYYY-MM-DD") on which a group has chat messages, oldest first. */
+	listChatDates(group: string): Promise<string[]>;
 	/** Optional write support. */
 	setTaskStatus?(task: Task, status: TaskStatus): Promise<void>;
-	appendMessages?(messages: NewMessage[]): Promise<AppendResult>;
+	appendMessages?(group: string, messages: NewMessage[]): Promise<AppendResult>;
+	/** Makes a place for a new group chat. Returns the group. */
+	createGroup?(name: string): Promise<ChatGroup>;
 	createTask?(title: string, owner: string, due: string | null): Promise<string>;
 	setBotStatus?(bot: Bot, status: string): Promise<void>;
 	/** Creates a profile note for a chat sender. Returns its path. */
 	createBot?(name: string): Promise<string>;
 	/** Optional extras the Markdown source can answer. */
 	isExample?(path: string): boolean;
-	dayInfo?(date: string): { mtime: number; ctime: number };
+	dayInfo?(group: string, date: string): { mtime: number; ctime: number };
 }

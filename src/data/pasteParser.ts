@@ -32,6 +32,11 @@ export interface PasteResult {
 	messages: PastedMessage[];
 	/** Lines dropped as chat app noise ("Seen", "Typing…", system lines). */
 	ignoredLines: number;
+	/**
+	 * Unfamiliar names from one-off "Name: text" lines, which stayed inside the
+	 * message above. Adding one to the roster makes its lines messages.
+	 */
+	maybeNames: string[];
 }
 
 // Time with ":" (safe anywhere) and with ":" or "." (only inside brackets).
@@ -262,6 +267,7 @@ export function parsePastedChat(input: string, opts: PasteOptions): PasteResult 
 	let pending: Stamp | null = null;
 	let dateCtx: string | null = null;
 	let ignoredLines = 0;
+	const maybe = new Map<string, string>();
 	const fallback = resolve(opts.fallbackSender);
 
 	const finish = () => {
@@ -332,7 +338,10 @@ export function parsePastedChat(input: string, opts: PasteOptions): PasteResult 
 				const who = resolve(c.sender);
 				const accepted = who && (c.strength === 'strong' || who.established);
 				if (who && accepted) start(who.name, who.known, c.stamp, c.text);
-				else addText(c.fallbackText);
+				else {
+					if (who && !maybe.has(normKey(who.name))) maybe.set(normKey(who.name), who.name);
+					addText(c.fallbackText);
+				}
 				break;
 			}
 			case 'text': {
@@ -361,5 +370,5 @@ export function parsePastedChat(input: string, opts: PasteOptions): PasteResult 
 		return { date, time, sender: d.sender, text: d.lines.join('\n'), known: d.known, timeGuessed };
 	});
 
-	return { messages, ignoredLines };
+	return { messages, ignoredLines, maybeNames: [...maybe.values()] };
 }

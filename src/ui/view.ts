@@ -141,6 +141,7 @@ export class SquadOSView extends ItemView {
 			sheet: (opts) => this.sheets?.open(opts),
 			openNote: (path, line) => this.openNote(path, line),
 			openPaste: () => this.plugin.openPaste(),
+			selectGroup: (id) => this.plugin.selectGroup(id),
 			openNotifications: () => this.openNotifications(),
 			lock: () => this.lockNow(true),
 			newSince: () => this.baseline.since,

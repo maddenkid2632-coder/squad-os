@@ -1,19 +1,20 @@
 // View model shared by all screens: loads data from a DataSource, keeps it
 // fresh on change events, and answers the questions the screens ask.
 
-import { CHAT_DIR, FALLBACK_PALETTE } from '../constants';
-import type { AppendResult, Bot, ChatMessage, DataChange, DataKind, DataSource, NewMessage, Task, TaskStatus } from '../types';
+import { CHAT_DIR, CHAT_NAME, FALLBACK_PALETTE } from '../constants';
+import type { AppendResult, Bot, ChatGroup, ChatMessage, DataChange, DataKind, DataSource, NewMessage, Task, TaskStatus } from '../types';
 import { hashColor } from '../ui/color';
 import { addDays, toYmd } from './dates';
 import { createNameMatcher, normKey } from './names';
+import { dayKey, parseChatPath } from './paths';
 
-/** Days of chat loaded up front; older days load on demand. */
+/** Days of chat loaded up front for each group; older days load on demand. */
 export const RECENT_DAYS = 30;
 
 export interface Baseline {
 	/** Epoch ms of the last time Squad OS was open (0 = never). */
 	since: number;
-	/** Message count per day at that time. */
+	/** Message count per group day at that time, keyed by dayKey(). */
 	seen: Record<string, number>;
 }
 
@@ -25,22 +26,32 @@ export interface Notifications {
 	count: number;
 }
 
-const CHAT_FILE_RE = new RegExp(`^${CHAT_DIR.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/(\\d{4}-\\d{2}-\\d{2})\\.md$`);
+/** One group's chat: every day it has, the days loaded so far, and a sorted copy. */
+interface GroupChat {
+	dates: string[];
+	days: Map<string, ChatMessage[]>;
+	sorted: ChatMessage[] | null;
+}
+
+const MAIN_GROUP: ChatGroup = { id: CHAT_DIR, name: CHAT_NAME, main: true };
+
+const byTime = (a: ChatMessage, b: ChatMessage) => a.ts - b.ts || a.order - b.order;
 
 export class SquadStore {
 	bots: Bot[] = [];
 	tasks: Task[] = [];
-	/** Every day that has a chat note, oldest first. */
-	dates: string[] = [];
-	readonly days = new Map<string, ChatMessage[]>();
+	/** Group chats, the main one (Bot Squad) first. */
+	groups: ChatGroup[] = [MAIN_GROUP];
 	loaded = false;
 
+	private chats = new Map<string, GroupChat>();
+	private selected = CHAT_DIR;
+	private everything: ChatMessage[] | null = null;
 	private matcher: (raw: string) => string | null = () => null;
 	private botByName = new Map<string, Bot>();
 	private pseudoBots = new Map<string, Bot>();
 	private listeners = new Set<(kinds: Set<DataKind>) => void>();
 	private unsubscribe: () => void;
-	private sortedMessages: ChatMessage[] | null = null;
 	private selfWrites = new Map<string, number>();
 	private destroyed = false;
 
@@ -51,7 +62,7 @@ export class SquadStore {
 	async init(): Promise<void> {
 		try {
 			await Promise.all([this.loadBots(), this.loadTasks(), this.loadIndex()]);
-			await this.loadDays(this.dates.slice(-RECENT_DAYS));
+			for (const group of this.groups) await this.loadDays(group.id, this.datesOf(group.id).slice(-RECENT_DAYS));
 		} finally {
 			// Even after an error, screens leave their loading state.
 			this.loaded = true;
@@ -94,54 +105,92 @@ export class SquadStore {
 		this.tasks = await this.source.getTasks();
 	}
 
-	private async loadIndex(): Promise<void> {
-		this.dates = await this.source.listChatDates();
-		const keep = new Set(this.dates);
-		for (const date of [...this.days.keys()]) if (!keep.has(date)) this.days.delete(date);
-		this.sortedMessages = null;
+	/** Reads the group list and each group's days. Returns the groups that are new. */
+	private async loadIndex(): Promise<string[]> {
+		const listed = await this.source.listGroups();
+		const groups = listed.length ? listed : [MAIN_GROUP];
+		const dates = await Promise.all(groups.map((g) => this.source.listChatDates(g.id)));
+		const next = new Map<string, GroupChat>();
+		const added: string[] = [];
+		groups.forEach((group, i) => {
+			const known = this.chats.get(group.id);
+			const chat: GroupChat = known ?? { dates: [], days: new Map(), sorted: null };
+			if (!known) added.push(group.id);
+			chat.dates = dates[i] ?? [];
+			const keep = new Set(chat.dates);
+			for (const date of [...chat.days.keys()]) if (!keep.has(date)) chat.days.delete(date);
+			chat.sorted = null;
+			next.set(group.id, chat);
+		});
+		this.groups = groups;
+		this.chats = next;
+		this.everything = null;
+		return added;
 	}
 
-	async loadDays(dates: string[]): Promise<void> {
-		const todo = dates.filter((d) => !this.days.has(d));
+	/** Loads the given days of one group, skipping days already loaded. */
+	async loadDays(group: string, dates: string[]): Promise<void> {
+		const chat = this.chats.get(group);
+		if (!chat) return;
+		const todo = dates.filter((d) => !chat.days.has(d));
 		for (let i = 0; i < todo.length; i += 8) {
 			const batch = todo.slice(i, i + 8);
-			const results = await Promise.all(batch.map((d) => this.source.getMessages(d)));
-			batch.forEach((d, j) => this.days.set(d, results[j] ?? []));
+			const results = await Promise.all(batch.map((d) => this.source.getMessages(group, d)));
+			batch.forEach((d, j) => chat.days.set(d, results[j] ?? []));
 		}
-		if (todo.length) this.sortedMessages = null;
+		if (todo.length) {
+			chat.sorted = null;
+			this.everything = null;
+		}
 	}
 
-	get oldestLoaded(): string | null {
+	/** Every day that has a chat note in a group, oldest first. */
+	datesOf(group: string): string[] {
+		return this.chats.get(group)?.dates ?? [];
+	}
+
+	private oldestLoaded(group: string): string | null {
 		let oldest: string | null = null;
-		for (const d of this.days.keys()) if (oldest === null || d < oldest) oldest = d;
+		for (const d of this.chats.get(group)?.days.keys() ?? []) if (oldest === null || d < oldest) oldest = d;
 		return oldest;
 	}
 
-	hasOlder(): boolean {
-		const oldest = this.oldestLoaded;
-		return !!this.dates[0] && (oldest === null || this.dates[0] < oldest);
+	hasOlder(group: string): boolean {
+		const first = this.datesOf(group)[0];
+		const oldest = this.oldestLoaded(group);
+		return !!first && (oldest === null || first < oldest);
 	}
 
-	/** Loads up to `count` more days before the oldest loaded day. */
-	async loadOlder(count = RECENT_DAYS): Promise<number> {
-		const oldest = this.oldestLoaded;
-		const older = this.dates.filter((d) => oldest === null || d < oldest).slice(-count);
-		await this.loadDays(older);
+	/** Loads up to `count` more days of a group before its oldest loaded day. */
+	async loadOlder(group: string, count = RECENT_DAYS): Promise<number> {
+		const oldest = this.oldestLoaded(group);
+		const older = this.datesOf(group)
+			.filter((d) => oldest === null || d < oldest)
+			.slice(-count);
+		await this.loadDays(group, older);
 		if (older.length) this.emit(new Set<DataKind>(['chat']));
 		return older.length;
 	}
 
-	/** Loads every day from `date` to now (for jump-to-date). */
-	async loadFrom(date: string): Promise<void> {
-		await this.loadDays(this.dates.filter((d) => d >= date));
+	/** Loads every day of a group from `date` to now (for jump-to-date). */
+	async loadFrom(group: string, date: string): Promise<void> {
+		await this.loadDays(group, this.datesOf(group).filter((d) => d >= date));
 	}
 
-	async loadAll(): Promise<void> {
-		await this.loadDays(this.dates);
+	/** Loads every day of one group, or of every group. */
+	async loadAll(group?: string): Promise<void> {
+		for (const id of this.groupIds(group)) await this.loadDays(id, this.datesOf(id));
 	}
 
-	get allLoaded(): boolean {
-		return this.dates.every((d) => this.days.has(d));
+	allLoaded(group?: string): boolean {
+		return this.groupIds(group).every((id) => {
+			const chat = this.chats.get(id);
+			return !chat || chat.dates.every((d) => chat.days.has(d));
+		});
+	}
+
+	private groupIds(group?: string): string[] {
+		return group === undefined ? this.groups.map((g) => g.id) : [group];
 	}
 
 	private async handleChange(change: DataChange): Promise<void> {
@@ -151,22 +200,72 @@ export class SquadStore {
 			if (kinds.has('bots')) await this.loadBots();
 			if (kinds.has('tasks')) await this.loadTasks();
 			if (kinds.has('chat')) {
-				const before = new Set(this.dates);
-				await this.loadIndex();
-				const changed = new Set<string>();
+				const before = new Map([...this.chats].map(([id, chat]) => [id, new Set(chat.dates)]));
+				const added = await this.loadIndex();
+				const changed = new Map<string, Set<string>>();
 				for (const path of change.paths) {
-					const m = CHAT_FILE_RE.exec(path);
-					if (m?.[1]) changed.add(m[1]);
+					const day = parseChatPath(path);
+					if (!day) continue;
+					const dates = changed.get(day.folder) ?? new Set<string>();
+					dates.add(day.date);
+					changed.set(day.folder, dates);
 				}
-				const reload = [...changed].filter((d) => this.dates.includes(d) && (this.days.has(d) || !before.has(d)));
-				for (const d of reload) this.days.delete(d);
-				await this.loadDays(reload);
-				this.sortedMessages = null;
+				for (const [group, dates] of changed) {
+					const chat = this.chats.get(group);
+					const known = before.get(group);
+					// Groups that just appeared load their recent days below.
+					if (!chat || !known) continue;
+					const reload = [...dates].filter((d) => chat.dates.includes(d) && (chat.days.has(d) || !known.has(d)));
+					for (const d of reload) chat.days.delete(d);
+					await this.loadDays(group, reload);
+				}
+				for (const group of added) await this.loadDays(group, this.datesOf(group).slice(-RECENT_DAYS));
+				this.everything = null;
 			}
 		} catch (error) {
 			console.error('Squad OS: refresh failed', error);
 		}
 		this.emit(kinds);
+	}
+
+	// ---- groups --------------------------------------------------------------
+
+	group(id: string): ChatGroup | undefined {
+		return this.groups.find((g) => g.id === id);
+	}
+
+	/** The group the Chat app shows: the chosen one while it exists, else Bot Squad. */
+	get currentGroup(): string {
+		if (this.group(this.selected)) return this.selected;
+		return (this.groups.find((g) => g.main) ?? this.groups[0] ?? MAIN_GROUP).id;
+	}
+
+	selectGroup(id: string): void {
+		if (id === this.selected) return;
+		this.selected = id;
+		this.emit(new Set<DataKind>(['chat']));
+	}
+
+	/**
+	 * Who is in a group. Bot Squad: every profile, then anyone else who spoke.
+	 * Other groups: whoever spoke there, profiles first.
+	 */
+	groupSenders(group: string): Bot[] {
+		const spoke = new Map<string, Bot>();
+		for (const m of this.messages(group)) {
+			const bot = this.botFor(m.sender);
+			if (!spoke.has(bot.id)) spoke.set(bot.id, bot);
+		}
+		const main = this.group(group)?.main ?? false;
+		const profiles = this.bots.filter((b) => main || spoke.has(b.id));
+		return [...profiles, ...[...spoke.values()].filter((b) => !b.path)];
+	}
+
+	/** Groups a bot has spoken in, the most recent first. */
+	groupsOf(botId: string): string[] {
+		const last = new Map<string, number>();
+		for (const m of this.messages()) if (this.botFor(m.sender).id === botId) last.set(m.group, m.ts);
+		return [...last.entries()].sort((a, b) => b[1] - a[1]).map(([group]) => group);
 	}
 
 	// ---- people ----------------------------------------------------------
@@ -200,7 +299,7 @@ export class SquadStore {
 		return !!me.trim() && this.botFor(sender).id === this.botFor(me).id;
 	}
 
-	/** Profiles plus anyone who spoke in loaded chat without a profile. */
+	/** Profiles plus anyone who spoke in any loaded chat without a profile. */
 	allSenders(): Bot[] {
 		const seen = new Map<string, Bot>(this.bots.map((b) => [b.id, b]));
 		for (const m of this.messages()) {
@@ -212,30 +311,56 @@ export class SquadStore {
 
 	// ---- messages and stats ------------------------------------------------
 
-	/** Loaded messages, oldest first. */
-	messages(): ChatMessage[] {
-		if (this.sortedMessages) return this.sortedMessages;
-		const out: ChatMessage[] = [];
-		for (const date of [...this.days.keys()].sort()) {
-			const day = [...(this.days.get(date) ?? [])].sort((a, b) => a.ts - b.ts || a.order - b.order);
-			out.push(...day);
+	/** Loaded messages of one group, or of every group together, oldest first. */
+	messages(group?: string): ChatMessage[] {
+		if (group !== undefined) {
+			const chat = this.chats.get(group);
+			if (!chat) return [];
+			if (!chat.sorted) {
+				const out: ChatMessage[] = [];
+				for (const date of [...chat.days.keys()].sort()) out.push(...[...(chat.days.get(date) ?? [])].sort(byTime));
+				chat.sorted = out;
+			}
+			return chat.sorted;
 		}
-		this.sortedMessages = out;
-		return out;
+		if (!this.everything) {
+			const rank = new Map(this.groups.map((g, i) => [g.id, i]));
+			const all = this.groups.flatMap((g) => this.messages(g.id));
+			this.everything = all.sort((a, b) => a.ts - b.ts || (rank.get(a.group) ?? 0) - (rank.get(b.group) ?? 0) || a.order - b.order);
+		}
+		return this.everything;
 	}
 
-	messagesOn(date: string): ChatMessage[] {
-		return this.messages().filter((m) => m.date === date);
+	messagesOn(date: string, group?: string): ChatMessage[] {
+		return this.messages(group).filter((m) => m.date === date);
 	}
 
-	latest(count: number): ChatMessage[] {
-		const all = this.messages();
+	latest(count: number, group?: string): ChatMessage[] {
+		const all = this.messages(group);
 		return all.slice(Math.max(0, all.length - count));
 	}
 
-	isExampleDay(date: string): boolean {
-		const first = this.days.get(date)?.[0];
+	/** The group of the newest loaded message, overall or on one day. */
+	newestGroup(date?: string): string | undefined {
+		const messages = date === undefined ? this.messages() : this.messagesOn(date);
+		return messages[messages.length - 1]?.group;
+	}
+
+	isExampleDay(group: string, date: string): boolean {
+		const first = this.chats.get(group)?.days.get(date)?.[0];
 		return !!first && !!this.source.isExample?.(first.path);
+	}
+
+	isExampleMessage(m: ChatMessage): boolean {
+		return !!this.source.isExample?.(m.path);
+	}
+
+	/** True when any loaded day of any group is example data. */
+	hasExampleChat(): boolean {
+		for (const [group, chat] of this.chats) {
+			for (const date of chat.days.keys()) if (this.isExampleDay(group, date)) return true;
+		}
+		return false;
 	}
 
 	countsByBot(): Map<string, number> {
@@ -253,16 +378,16 @@ export class SquadStore {
 		return last;
 	}
 
-	/** Messages per day for the last `days` days (oldest first). */
+	/** A bot's messages per day in every group, for the last `days` days (oldest first). */
 	activity(botId: string, days = 14, now = new Date()): number[] {
 		const today = toYmd(now);
-		const out: number[] = [];
-		for (let i = days - 1; i >= 0; i--) {
-			const date = addDays(today, -i);
-			const list = this.days.get(date) ?? [];
-			out.push(list.filter((m) => this.botFor(m.sender).id === botId).length);
+		const from = addDays(today, -(days - 1));
+		const counts = new Map<string, number>();
+		for (const m of this.messages()) {
+			if (m.date < from || m.date > today || this.botFor(m.sender).id !== botId) continue;
+			counts.set(m.date, (counts.get(m.date) ?? 0) + 1);
 		}
-		return out;
+		return Array.from({ length: days }, (_, i) => counts.get(addDays(from, i)) ?? 0);
 	}
 
 	openTasks(): Task[] {
@@ -274,7 +399,9 @@ export class SquadStore {
 	snapshot(now = Date.now()): Baseline {
 		const seen: Record<string, number> = {};
 		const cutoff = addDays(toYmd(new Date(now)), -60);
-		for (const [date, list] of this.days) if (date >= cutoff) seen[date] = list.length;
+		for (const [group, chat] of this.chats) {
+			for (const [date, list] of chat.days) if (date >= cutoff) seen[dayKey(group, date)] = list.length;
+		}
 		return { since: now, seen };
 	}
 
@@ -282,13 +409,15 @@ export class SquadStore {
 		const empty: Notifications = { since: base.since, messages: [], tasks: [], bots: [], count: 0 };
 		if (!base.since) return empty;
 		const messages: ChatMessage[] = [];
-		for (const [date, list] of this.days) {
-			const prev = base.seen[date];
-			if (prev === undefined) {
-				const info = this.source.dayInfo?.(date);
-				if (info && info.ctime > base.since) messages.push(...list);
-			} else if (list.length > prev) {
-				messages.push(...list.slice(prev));
+		for (const [group, chat] of this.chats) {
+			for (const [date, list] of chat.days) {
+				const prev = base.seen[dayKey(group, date)];
+				if (prev === undefined) {
+					const info = this.source.dayInfo?.(group, date);
+					if (info && info.ctime > base.since) messages.push(...list);
+				} else if (list.length > prev) {
+					messages.push(...list.slice(prev));
+				}
 			}
 		}
 		messages.sort((a, b) => b.ts - a.ts || b.order - a.order);
@@ -355,8 +484,8 @@ export class SquadStore {
 		return path;
 	}
 
-	async appendMessages(messages: NewMessage[]): Promise<AppendResult> {
+	async appendMessages(group: string, messages: NewMessage[]): Promise<AppendResult> {
 		if (!this.source.appendMessages) throw new Error('This data source is read-only');
-		return this.source.appendMessages(messages);
+		return this.source.appendMessages(group, messages);
 	}
 }

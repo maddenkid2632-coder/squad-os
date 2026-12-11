@@ -12,6 +12,8 @@ import type { ThemePalette } from './themes';
 export type ScreenId = 'home' | 'apps' | 'chat' | 'bots' | 'tasks' | 'settings';
 
 export interface NavParams {
+	/** Chat: show this group (its id). */
+	group?: string;
 	/** Chat: show only these bots (ids). */
 	botIds?: string[];
 	/** Chat: jump to this day ("YYYY-MM-DD"). */
@@ -49,6 +51,8 @@ export interface OsContext {
 	sheet(opts: SheetOptions): void;
 	openNote(path: string, line?: number): void;
 	openPaste(): void;
+	/** Chooses the group the Chat app shows (and Paste chat starts with). */
+	selectGroup(id: string): void;
 	openNotifications(): void;
 	lock(): void;
 	/** Epoch ms that "new" is measured from (0 = first visit). */

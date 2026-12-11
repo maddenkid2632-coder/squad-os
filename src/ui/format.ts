@@ -79,3 +79,9 @@ export function longDate(d: Date, locale?: string): string {
 export function countLabel(n: number, singular: string, plural = `${singular}s`): string {
 	return `${n} ${n === 1 ? singular : plural}`;
 }
+
+/** "A", "A and B", "A, B and C". */
+export function listLabel(items: readonly string[]): string {
+	if (items.length < 2) return items[0] ?? '';
+	return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1] ?? ''}`;
+}
