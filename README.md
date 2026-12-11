@@ -21,17 +21,25 @@ vault, in a folder called `Squad OS`.
 3. Open **Settings → BRAT** (under "Community plugins") and tap
    **Add beta plugin**.
 4. Paste this repository's address,
-   `https://github.com/maddenkid2632-coder/squad-os`, pick the latest version and tap
-   **Add plugin**. BRAT downloads `main.js`, `manifest.json` and
-   `styles.css` from the newest GitHub release. If the repository has no
-   release yet, make one first (see [Releasing](#releasing)).
+   `https://github.com/maddenkid2632-coder/squad-os`. In the version list
+   choose **Latest version**, not a version number: a number pins Squad OS
+   to that release and BRAT never updates it. Tap **Add plugin**. BRAT
+   downloads `main.js`, `manifest.json` and `styles.css` from the newest
+   GitHub release. If the repository has no release yet, make one first (see
+   [Releasing](#releasing)).
 5. Back in **Settings → Community plugins**, make sure **Squad OS** is on.
 6. Open it with the robot icon in the ribbon, or from the command palette
    with **Squad OS: Open Squad OS**. It also opens on start-up unless you
    turn that off.
 
-BRAT can check for new releases when Obsidian starts; its commands also let
-you check for updates by hand.
+BRAT checks for new releases when Obsidian starts, and its command
+**Check for updates to all beta plugins and UPDATE** checks by hand.
+
+If BRAT finds no update although a newer release exists, open
+**Settings → BRAT** and look at Squad OS in the **Beta plugin list**. If it
+says "Tracked version: 0.1.2 (frozen)" (or another number), it is pinned:
+tap its pencil button, choose **Latest version** and tap **Change version**.
+BRAT installs the newest release and keeps updating from then on.
 
 ### If the repository is private
 
