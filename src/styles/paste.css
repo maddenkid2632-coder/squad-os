@@ -11,6 +11,11 @@
 	gap: 10px;
 }
 
+/* The dialog scrolls as a whole; nothing inside may shrink to fit. */
+.squad-os-paste .modal-content > * {
+	flex: none;
+}
+
 .squad-os-paste .squad-os-paste-intro {
 	margin: 0;
 	color: var(--text-muted);
@@ -41,7 +46,6 @@
 }
 
 .squad-os-paste .squad-os-paste-tools button {
-	gap: 6px;
 	min-height: 40px;
 }
 

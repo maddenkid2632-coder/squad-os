@@ -28,7 +28,14 @@ export class NotificationPanel {
 		el.hidden = true;
 		this.el = el;
 		const backdrop = el.createDiv({ cls: 'sq-notif-backdrop' });
-		backdrop.addEventListener('click', () => this.close());
+		// Same rule as sheets: only a tap that starts on the backdrop closes it.
+		let pressed = false;
+		backdrop.addEventListener('pointerdown', () => (pressed = true));
+		backdrop.addEventListener('click', () => {
+			if (!pressed) return;
+			pressed = false;
+			this.close();
+		});
 		const panel = el.createDiv({ cls: 'sq-notif-panel sq-glass' });
 		const head = panel.createDiv({ cls: 'sq-notif-head' });
 		const titles = head.createDiv({ cls: 'sq-notif-titles' });

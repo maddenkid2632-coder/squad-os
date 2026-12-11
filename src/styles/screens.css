@@ -371,7 +371,10 @@
 	background: var(--sq-idle);
 }
 
-.squad-os .sq-w-tasks .sq-chip.is-danger {
+.squad-os .sq-widget-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
 	margin-top: 6px;
 }
 
@@ -748,8 +751,9 @@
 	padding: 4px 12px;
 	border: 1px solid var(--sq-border);
 	border-radius: 999px;
-	background: var(--sq-glass-strong);
-	color: var(--sq-text-2);
+	background: var(--sq-card-solid);
+	box-shadow: 0 4px 14px var(--sq-shadow);
+	color: var(--sq-text);
 	font-size: 12px;
 	font-weight: 650;
 	opacity: 0;

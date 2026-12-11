@@ -129,7 +129,7 @@ export class HomeScreen extends Screen {
 		const { extra, body } = this.widget(grid, 'is-wide sq-w-latest', 'Latest messages', 'messages-square', 'Open chat', (o) =>
 			this.os.navigate('chat', {}, o),
 		);
-		button(extra, { label: 'Paste chat', text: 'Paste', icon: 'clipboard-paste', cls: 'sq-pill is-small', onClick: () => this.os.openPaste() });
+		button(extra, { label: 'Paste chat', icon: 'clipboard-paste', cls: 'sq-icon-btn is-small', onClick: () => this.os.openPaste() });
 		if (!store.loaded) {
 			this.skeletonRows(body, 3);
 			return;
@@ -177,7 +177,7 @@ export class HomeScreen extends Screen {
 
 	private renderTasks(grid: HTMLElement): void {
 		const { store } = this.os;
-		const { extra, body } = this.widget(grid, 'sq-w-tasks', 'Open tasks', 'square-kanban', 'Open tasks', (o) =>
+		const { body } = this.widget(grid, 'sq-w-tasks', 'Open tasks', 'square-kanban', 'Open tasks', (o) =>
 			this.os.navigate('tasks', {}, o),
 		);
 		if (!store.loaded) {
@@ -188,11 +188,15 @@ export class HomeScreen extends Screen {
 		const today = toYmd(new Date());
 		const open = store.openTasks();
 		const overdue = open.filter((t) => t.due !== null && t.due < today);
-		if (open.some((t) => t.example)) extra.createSpan({ cls: 'sq-chip is-example', text: 'Example' });
 		const big = body.createDiv({ cls: 'sq-big-stat' });
 		big.createSpan({ cls: 'sq-big-num', text: String(open.length) });
 		big.createSpan({ cls: 'sq-big-label', text: 'open' });
-		if (overdue.length) body.createDiv({ cls: 'sq-chip is-danger', text: `${overdue.length} overdue` });
+		// A half-width card has no room for chips in its header.
+		if (overdue.length || open.some((t) => t.example)) {
+			const chips = body.createDiv({ cls: 'sq-widget-chips' });
+			if (overdue.length) chips.createSpan({ cls: 'sq-chip is-danger', text: `${overdue.length} overdue` });
+			if (open.some((t) => t.example)) chips.createSpan({ cls: 'sq-chip is-example', text: 'Example' });
+		}
 		const list = body.createEl('ul', { cls: 'sq-mini-tasks' });
 		for (const t of open.slice(0, 2)) {
 			const li = list.createEl('li', { cls: `sq-mini-task is-${t.status}` });

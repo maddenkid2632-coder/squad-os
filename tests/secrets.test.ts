@@ -72,7 +72,8 @@ test('hides values after secret labels and Bearer', () => {
 
 test('hides PEM blocks and key byte arrays', () => {
 	assert.equal(
-		hidden('-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBg\n-----END PRIVATE KEY-----\nthanks'),
+		// Built from parts so the fake key never appears whole in the source.
+		hidden(['-----BEGIN', 'PRIVATE KEY-----\nMIIEvQIBADANBg\n-----END', 'PRIVATE KEY-----\nthanks'].join(' ')),
 		'[hidden: private key]\nthanks',
 	);
 	const bytes = '[' + Array.from({ length: 64 }, (_, i) => (i * 7) % 256).join(',') + ']';

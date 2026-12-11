@@ -1,8 +1,8 @@
 // The Squad OS view: one full tab that hosts the lock screen, a stack of
 // screens with spring transitions, sheets, toasts and the notification panel.
 
-import { ItemView, type WorkspaceLeaf } from 'obsidian';
-import { VIEW_TYPE } from '../constants';
+import { ItemView, MarkdownView, type WorkspaceLeaf } from 'obsidian';
+import { ROOT_DIR, VIEW_TYPE } from '../constants';
 import { relativeTime, toYmd } from '../data/dates';
 import type { Baseline, Notifications } from '../data/store';
 import type SquadOSPlugin from '../main';
@@ -109,7 +109,13 @@ export class SquadOSView extends ItemView {
 		this.applyPrefs();
 		this.lockScreen?.show(true);
 		this.scheduleClock();
+		// On start-up Obsidian waits for this view to open before the layout is
+		// ready, and the plugin is ready only after that. Waiting here would
+		// stall both until Obsidian gives up, so finish booting in the background.
+		void this.boot().catch((error) => console.error('Squad OS: the view could not start', error));
+	}
 
+	private async boot(): Promise<void> {
 		await this.plugin.ready;
 		if (this.closed) return;
 
@@ -797,7 +803,12 @@ export class SquadOSView extends ItemView {
 			this.toasts?.show('That note no longer exists', { error: true });
 			return;
 		}
-		const leaf = this.app.workspace.getLeaf('tab');
+		// Reuse a tab already showing a Squad OS note, so taps don't pile up tabs on a phone.
+		const reuse = this.app.workspace.getLeavesOfType('markdown').find((l) => {
+			const open = l.view instanceof MarkdownView ? l.view.file : null;
+			return open?.path.startsWith(`${ROOT_DIR}/`) ?? false;
+		});
+		const leaf = reuse ?? this.app.workspace.getLeaf('tab');
 		void leaf.openFile(file, line === undefined ? { active: true } : { active: true, eState: { line } });
 	}
 

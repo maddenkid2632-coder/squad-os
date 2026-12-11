@@ -65,8 +65,9 @@ export class PasteModal extends Modal {
 		this.input.addEventListener('input', () => this.reparseSoon());
 
 		const tools = contentEl.createDiv({ cls: 'squad-os-paste-tools' });
-		new ButtonComponent(tools).setButtonText('Paste from clipboard').setIcon('clipboard-paste').onClick(() => void this.readClipboard());
-		new ButtonComponent(tools).setButtonText('Clear').setIcon('x').onClick(() => {
+		// setIcon would replace the label, so these stay text buttons.
+		new ButtonComponent(tools).setButtonText('Paste from clipboard').onClick(() => void this.readClipboard());
+		new ButtonComponent(tools).setButtonText('Clear').onClick(() => {
 			this.input.value = '';
 			this.reparse();
 			this.input.focus();

@@ -7,6 +7,7 @@ import { buildChatRows, type ChatRow } from '../chatRows';
 import { appBar, Screen, type NavParams, type OsContext } from '../context';
 import { avatar, button, emptyState, icon, isElement, richText, skeleton } from '../dom';
 import { dayLabel, timeLabel } from '../format';
+import { swallowReleaseClick } from '../gestures';
 import { botColors, mineColors } from '../themes';
 import { VirtualList } from '../virtualList';
 
@@ -36,6 +37,7 @@ export class ChatScreen extends Screen {
 	private timers = new Set<number>();
 	private pillTimer = 0;
 	private searchTimer = 0;
+	private lastUserScroll = 0;
 
 	constructor(os: OsContext, params: NavParams = {}) {
 		super(os, 'chat', params);
@@ -160,6 +162,10 @@ export class ChatScreen extends Screen {
 			},
 		});
 		this.wireLongPress(scroller);
+		// The floating date only shows while a person scrolls, not when the
+		// list jumps on its own (opening the chat, new messages, search).
+		const touched = () => (this.lastUserScroll = Date.now());
+		for (const type of ['touchmove', 'wheel', 'pointerdown', 'keydown']) scroller.addEventListener(type, touched, { passive: true });
 	}
 
 	scrollEl(): HTMLElement | null {
@@ -292,7 +298,7 @@ export class ChatScreen extends Screen {
 
 	private flashDatePill(): void {
 		const pill = this.datePill;
-		if (!pill || !pill.getText()) return;
+		if (!pill || !pill.getText() || Date.now() - this.lastUserScroll > 1500) return;
 		pill.addClass('is-visible');
 		window.clearTimeout(this.pillTimer);
 		this.pillTimer = window.setTimeout(() => pill.removeClass('is-visible'), 1100);
@@ -466,6 +472,8 @@ export class ChatScreen extends Screen {
 		let x = 0;
 		let y = 0;
 		let fired = false;
+		// Only the finger (or mouse) that started the press counts.
+		let pointer = -1;
 		const clear = () => {
 			window.clearTimeout(timer);
 			timer = 0;
@@ -474,6 +482,7 @@ export class ChatScreen extends Screen {
 		scroller.addEventListener('pointerdown', (ev) => {
 			const bubble = bubbleOf(ev.target);
 			if (!bubble || (isElement(ev.target) && ev.target.closest('a'))) return;
+			pointer = ev.pointerId;
 			fired = false;
 			x = ev.clientX;
 			y = ev.clientY;
@@ -481,14 +490,19 @@ export class ChatScreen extends Screen {
 			timer = window.setTimeout(() => {
 				timer = 0;
 				fired = true;
+				swallowReleaseClick(pointer);
 				const id = bubble.closest<HTMLElement>('.sq-msg')?.dataset.id;
 				if (id) this.openMessage(id);
 			}, 480);
 		});
 		scroller.addEventListener('pointermove', (ev) => {
-			if (timer && Math.hypot(ev.clientX - x, ev.clientY - y) > 10) clear();
+			if (ev.pointerId === pointer && timer && Math.hypot(ev.clientX - x, ev.clientY - y) > 10) clear();
 		});
-		for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) scroller.addEventListener(type, clear);
+		for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) {
+			scroller.addEventListener(type, (ev) => {
+				if (ev.pointerId === pointer) clear();
+			});
+		}
 		scroller.addEventListener('scroll', clear, { passive: true });
 		scroller.addEventListener(
 			'click',

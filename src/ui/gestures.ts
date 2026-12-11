@@ -29,6 +29,37 @@ export interface DragOptions {
 	onCancel?: (state: DragState) => void;
 }
 
+/**
+ * After a long press opens something under the finger (a sheet, its buttons),
+ * lifting that finger lands as a click on whatever is there now. Swallows the
+ * one click that follows the release of `pointerId`.
+ */
+export function swallowReleaseClick(pointerId: number): void {
+	let timer = 0;
+	const stop = (e: MouseEvent) => {
+		e.preventDefault();
+		e.stopPropagation();
+		done();
+	};
+	const onUp = (e: PointerEvent) => {
+		if (e.pointerId !== pointerId) return;
+		window.clearTimeout(timer);
+		// The click comes right after the release, if at all.
+		timer = window.setTimeout(done, 400);
+	};
+	const done = () => {
+		window.clearTimeout(timer);
+		window.removeEventListener('click', stop, true);
+		window.removeEventListener('pointerup', onUp, true);
+		window.removeEventListener('pointercancel', onUp, true);
+	};
+	window.addEventListener('click', stop, true);
+	window.addEventListener('pointerup', onUp, true);
+	window.addEventListener('pointercancel', onUp, true);
+	// Never block taps for long, even if the release is missed.
+	timer = window.setTimeout(done, 8000);
+}
+
 function suppressNextClick(): void {
 	const stop = (e: MouseEvent) => {
 		e.preventDefault();
@@ -156,12 +187,15 @@ export function attachLongPress(el: HTMLElement, onLongPress: () => void, ms = 4
 	let startX = 0;
 	let startY = 0;
 	let fired = false;
+	// Only the finger (or mouse) that started the press counts.
+	let pointer = -1;
 	const clear = () => {
 		window.clearTimeout(timer);
 		timer = 0;
 	};
 	el.addEventListener('pointerdown', (e) => {
 		if (e.button !== 0) return;
+		pointer = e.pointerId;
 		fired = false;
 		startX = e.clientX;
 		startY = e.clientY;
@@ -169,13 +203,18 @@ export function attachLongPress(el: HTMLElement, onLongPress: () => void, ms = 4
 		timer = window.setTimeout(() => {
 			timer = 0;
 			fired = true;
+			swallowReleaseClick(pointer);
 			onLongPress();
 		}, ms);
 	});
 	el.addEventListener('pointermove', (e) => {
-		if (timer && Math.hypot(e.clientX - startX, e.clientY - startY) > 10) clear();
+		if (e.pointerId === pointer && timer && Math.hypot(e.clientX - startX, e.clientY - startY) > 10) clear();
 	});
-	for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) el.addEventListener(type, clear);
+	for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) {
+		el.addEventListener(type, (e) => {
+			if (e.pointerId === pointer) clear();
+		});
+	}
 	el.addEventListener(
 		'click',
 		(e) => {

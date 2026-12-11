@@ -73,7 +73,15 @@ export class SheetHost {
 		this.wrap = wrap;
 		const backdrop = wrap.createEl('button', { cls: 'sq-sheet-backdrop', attr: { type: 'button', 'aria-label': 'Close', tabindex: '-1' } });
 		backdrop.dataset.sqQuiet = '1';
-		backdrop.addEventListener('click', () => this.close());
+		// A long press opens a sheet under the finger, and lifting that finger
+		// lands here as a click. Only a tap that starts on the backdrop closes it.
+		let pressed = false;
+		backdrop.addEventListener('pointerdown', () => (pressed = true));
+		backdrop.addEventListener('click', () => {
+			if (!pressed) return;
+			pressed = false;
+			this.close();
+		});
 		const panel = wrap.createDiv({ cls: 'sq-sheet sq-glass', attr: { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, tabindex: '-1' } });
 		this.panel = panel;
 		const head = panel.createDiv({ cls: 'sq-sheet-head' });

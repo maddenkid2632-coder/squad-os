@@ -1,0 +1,66 @@
+# Squad OS design (2026-12-11)
+
+## Intent
+
+The owner runs a Grok bot group chat, "Bot Squad" (leader Bot, Bot 1 to 5,
+X API Engineer, X API Optimizer, Memecoin Scanner, pc), and keeps their vault
+only on a phone. Squad OS turns that vault into a small phone-style OS for the
+squad: lock screen, home, apps, chat, bot profiles, tasks, notifications and
+settings. It reaches the phone only as a GitHub release installed with BRAT.
+
+## Constraints (from the owner)
+
+- Obsidian mobile is the main target: no Node, Electron or `fs` APIs; all file
+  access through `app.vault` and `metadataCache`.
+- No API exists for the chat. Data comes from notes behind an adapter, and no
+  endpoint is assumed or invented.
+- Write only inside `Squad OS/`; never store keys, seed phrases or tokens;
+  never commit secrets; never overwrite an existing note when seeding.
+- Releases: each milestone bumps the patch version and pushes a matching tag;
+  the Release workflow publishes `main.js`, `manifest.json` and `styles.css`
+  as separate assets.
+- Phone first (390 px), 44 px touch targets, safe areas, no hover-only UI,
+  reduced motion honoured, AA contrast, synthesised sound after the first tap.
+
+## Approaches considered
+
+1. **One full-tab ItemView with its own screen stack (chosen).** A single view
+   hosts every screen, with JS spring transitions and CSS transforms. Feels
+   like an OS, keeps gestures in one place, and Obsidian's own navigation
+   stays untouched.
+2. Several Obsidian views or modals, one per app. Native-feeling but breaks
+   the OS illusion, fights mobile tab switching and makes shared state
+   (badges, lock, sounds) awkward.
+3. A UI framework (React/Svelte). Faster to write, but adds bundle size and
+   another runtime on phones; plain DOM with Obsidian's `createEl` helpers is
+   enough at this size.
+
+## Decisions
+
+- Data: `DataSource` interface (`src/types.ts`) with `MarkdownDataSource`
+  reading `Squad OS/Bots`, `Chat/<date>.md`, `Tasks` and `Settings.md`; vault
+  events are debounced and fanned out through a store that screens subscribe
+  to. Writes go through a guard that refuses any path outside `Squad OS/`.
+- Paste is the main input: a forgiving parser for many chat-copy shapes, a
+  preview, de-duplication, and secret redaction on by default.
+- State that is not a note (the "seen" baseline for notifications, the
+  fallback sender) lives in Obsidian's per-vault local storage, so nothing is
+  written outside `Squad OS/`.
+- The view finishes booting after `onOpen` returns, because Obsidian waits for
+  open views before the layout is ready and the plugin starts only after that.
+- Long-press swallows the release click of the same pointer, and backdrops
+  close only on taps that start on them, so menus that open under a finger
+  stay open.
+- Styling is scoped under `.squad-os` (checked at build time), themes are CSS
+  variables, and wide layouts use container queries as an enhancement.
+
+## Verified
+
+Type check, 75 unit tests and lint in CI; manual run in Obsidian 1.15.1
+desktop with mobile emulation at 390x844 (all screens, paste, task moves,
+long-press, swipe back, pull-down, swipe-up unlock, light theme).
+
+## Left open
+
+- Real-device check on iPhone (Safari engine) once a release exists.
+- A live data source, if the chat ever offers an API.
