@@ -1,0 +1,17 @@
+# dependencies
+node_modules
+
+# build output (attached to GitHub releases instead)
+main.js
+styles.css
+*.map
+.test-build
+
+# obsidian
+data.json
+
+# editors / OS
+.vscode
+.idea
+*.iml
+.DS_Store
