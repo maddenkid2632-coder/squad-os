@@ -21,7 +21,8 @@ notes in your vault, in a folder called `Squad OS`.
 4. Paste this repository's address,
    `https://github.com/maddenkid2632-coder/squad-os`, pick the latest version and tap
    **Add plugin**. BRAT downloads `main.js`, `manifest.json` and
-   `styles.css` from the newest GitHub release.
+   `styles.css` from the newest GitHub release. If the repository has no
+   release yet, make one first (see [Releasing](#releasing)).
 5. Back in **Settings → Community plugins**, make sure **Squad OS** is on.
 6. Open it with the robot icon in the ribbon, or from the command palette
    with **Squad OS: Open Squad OS**. It also opens on start-up unless you
@@ -185,17 +186,24 @@ lookbehind (older iPhones crash on it), or CSS that is not scoped to Squad OS.
 
 ### Releasing
 
-Each release is a Git tag equal to the version in `manifest.json`, without a
-leading "v":
+Each release is named after the version in `manifest.json`, without a
+leading "v". Bump the version first: `npm version patch` updates
+`package.json`, `manifest.json` and `versions.json` together. Then start the
+**Release** workflow in one of three ways:
 
-```sh
-npm version patch   # bumps package.json, manifest.json and versions.json, commits and tags
-git push --follow-tags
-```
+- **From a phone:** on github.com open the repository and go to **Actions →
+  Release → Run workflow**. Leave the branch on `main` and tap **Run
+  workflow**. The run tags the commit it builds.
+- **With git:** `npm version patch` also commits and tags, so
+  `git push --follow-tags` pushes the commit and its tag together.
+- **On the Releases page:** publish a new release whose new tag equals the
+  version, and the run attaches the files to it.
 
-The **Release** workflow then builds the plugin, runs the tests and publishes
-a GitHub release with `main.js`, `manifest.json` and `styles.css` attached
-separately, which is what BRAT needs.
+The workflow checks that the three version files agree, builds the plugin,
+runs the tests and publishes a GitHub release with `main.js`, `manifest.json`
+and `styles.css` attached separately, which is what BRAT needs. Running it
+again for the same commit only replaces those files. If the version is
+already tagged on an older commit, it stops and asks for a version bump.
 
 ## License
 

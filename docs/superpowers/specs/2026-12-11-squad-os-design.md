@@ -53,6 +53,12 @@ settings. It reaches the phone only as a GitHub release installed with BRAT.
   stay open.
 - Styling is scoped under `.squad-os` (checked at build time), themes are CSS
   variables, and wide layouts use container queries as an enhancement.
+- The Release workflow also starts from its **Run workflow** button. The
+  cloud session that builds the plugin could push `main` but was refused
+  (HTTP 403) when pushing tags, and the owner has only a phone, so a tap on
+  github.com publishes the release. That run tags the commit it builds. It
+  attaches files to a release that already exists, and refuses a version
+  that is already tagged on another commit.
 
 ## Verified
 
