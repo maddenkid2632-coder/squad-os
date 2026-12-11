@@ -3,8 +3,9 @@
 
 import { App, EventRef, TAbstractFile, TFile, TFolder } from 'obsidian';
 import { BOTS_DIR, CHAT_DIR, CHAT_NAME, FALLBACK_PALETTE, SQUAD, TASKS_DIR } from '../constants';
-import type { AppendResult, Bot, ChatGroup, ChatMessage, DataChange, DataKind, DataSource, NewMessage, Task, TaskStatus } from '../types';
+import type { AppendResult, Bot, ChatGroup, ChatMessage, DataChange, DataKind, DataSource, NewBot, NewMessage, Task, TaskStatus } from '../types';
 import { normalizeHex, hashColor } from '../ui/color';
+import { newBotNote } from './botNote';
 import { appendMessages, newChatFile, parseChatFile } from './chatFormat';
 import { isYmd, parseDateLike, toYmd } from './dates';
 import { normKey } from './names';
@@ -148,6 +149,7 @@ export class MarkdownDataSource implements DataSource {
 				emoji: fmString(fm.emoji),
 				status: (fmString(fm.status) || 'offline').toLowerCase(),
 				aliases: fmList(fm.aliases),
+				groups: fmList(fm.groups),
 				path: file.path,
 				mtime: file.stat.mtime,
 				example: fm.example === true,
@@ -263,27 +265,26 @@ export class MarkdownDataSource implements DataSource {
 		});
 	}
 
-	createBot(name: string): Promise<string> {
+	createBot(name: string, details: NewBot = {}): Promise<string> {
 		return this.queue(async () => {
 			await ensureFolder(this.app, BOTS_DIR);
 			const base = safeFileName(name);
 			let path = `${BOTS_DIR}/${base}.md`;
 			for (let n = 2; this.app.vault.getAbstractFileByPath(path); n++) path = `${BOTS_DIR}/${base} ${n}.md`;
-			const lines = [
-				'---',
-				`name: ${JSON.stringify(name.trim() || base)}`,
-				'role: ""',
-				`color: ${JSON.stringify(hashColor(name, FALLBACK_PALETTE))}`,
-				'emoji: ""',
-				'status: offline',
-				'aliases: []',
-				'---',
-				'',
-				`Profile created in Squad OS on ${toYmd(new Date())}. Fill in the role, colour and emoji above.`,
-				'',
-			];
-			await createIfMissing(this.app, path, lines.join('\n'));
+			await createIfMissing(this.app, path, newBotNote(name.trim() || base, details, toYmd(new Date())));
 			return path;
+		});
+	}
+
+	setBotGroups(bot: Bot, groups: string[]): Promise<void> {
+		return this.queue(async () => {
+			if (!bot.path) throw new Error(`${bot.name} has no profile note`);
+			const file = this.app.vault.getFileByPath(assertWritable(bot.path));
+			if (!file) throw new Error(`Profile note not found: ${bot.path}`);
+			await editFrontmatter(this.app, file, (fm) => {
+				if (groups.length) fm.groups = [...groups];
+				else delete fm.groups;
+			});
 		});
 	}
 

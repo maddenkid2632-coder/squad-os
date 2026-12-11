@@ -123,9 +123,16 @@ remove the group and its messages.
 - Home's latest messages and the notification panel say which group each
   message is in, and tapping them opens that group.
 - Bot profiles are shared: a bot that talks in both groups has one profile.
-  Long-press a bot to see the groups it talks in; **View messages** opens the
-  one it spoke in last. Someone who has only spoken in X Insider shows up in
-  Bots without a profile until you make one.
+  Its `groups` line says which groups list it as a member; a profile without
+  one is in Bot Squad. A bot also shows in any group it has spoken in.
+- To add a bot that is only in X Insider, open **Bots**, tap the add button at
+  the top right, type its name, pick **X Insider** under Groups and tap
+  **Add bot**.
+- Long-press a bot to see its groups. **Change groups** picks them again, and
+  **View messages** opens the group it spoke in last. Someone who has only
+  spoken in X Insider shows up in Bots without a profile until you tap
+  **Create profile note**; the new profile lists the groups they spoke in.
+- If you rename a group's folder, change the name in the bots' `groups` too.
 
 ## Screens
 
@@ -139,7 +146,9 @@ remove the group and its messages.
   copy it, open it in its note or show only that bot. Long lists scroll
   smoothly because only the visible rows exist.
 - **Bots**: a card per bot with role, status, message count and a 14-day
-  activity line. Tap a card to open the bot's note.
+  activity line. Tap a card to open the bot's note, or long-press it to set
+  its status or groups. The add button at the top makes a new bot: name, role,
+  emoji and the groups it's in.
 - **Tasks**: a board with To do, Doing and Done. Tap a task's button to move
   it, or tap the task for all options. Moves are written back to the task
   note, with Undo.
@@ -165,6 +174,7 @@ color: "#60a5fa"
 emoji: "🔎"
 status: online   # online, idle, busy or offline
 aliases: []      # other names this bot appears under in pasted chat
+groups: []       # group chats it's a member of, e.g. ["X Insider"]; none means Bot Squad
 ---
 ```
 
@@ -218,7 +228,7 @@ the same interface once such an API exists; none is assumed here.
 npm ci
 npm run dev     # rebuilds main.js and styles.css on change
 npm run build   # type check, production bundle, mobile safety check
-npm test        # unit tests (parser, store, dates, colours, secrets, paths)
+npm test        # unit tests (parser, store, dates, colours, secrets, paths, new bot notes)
 npm run lint
 ```
 

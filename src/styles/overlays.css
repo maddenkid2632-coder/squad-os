@@ -557,6 +557,35 @@
 	margin-top: 4px;
 }
 
+.squad-os .sq-field-hint {
+	color: var(--sq-text-3);
+	font-size: 12.5px;
+	line-height: 1.4;
+}
+
+.squad-os .sq-form-error {
+	color: var(--sq-danger-text);
+	font-size: 13.5px;
+	font-weight: 650;
+}
+
+.squad-os .sq-form-error:empty {
+	display: none;
+}
+
+/* Rows sit 12px apart so the chips' larger touch areas don't overlap. */
+.squad-os .sq-group-picker {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px 8px;
+	padding: 2px 0;
+}
+
+.squad-os .sq-form .sq-group-picker .sq-chip-btn {
+	min-height: 40px;
+	padding: 0 14px 0 10px;
+}
+
 .squad-os .sq-jump-row {
 	display: flex;
 	gap: 8px;

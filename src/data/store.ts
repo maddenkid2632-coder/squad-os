@@ -2,7 +2,7 @@
 // fresh on change events, and answers the questions the screens ask.
 
 import { CHAT_DIR, CHAT_NAME, FALLBACK_PALETTE } from '../constants';
-import type { AppendResult, Bot, ChatGroup, ChatMessage, DataChange, DataKind, DataSource, NewMessage, Task, TaskStatus } from '../types';
+import type { AppendResult, Bot, ChatGroup, ChatMessage, DataChange, DataKind, DataSource, NewBot, NewMessage, Task, TaskStatus } from '../types';
 import { hashColor } from '../ui/color';
 import { addDays, toYmd } from './dates';
 import { createNameMatcher, normKey } from './names';
@@ -36,6 +36,9 @@ interface GroupChat {
 const MAIN_GROUP: ChatGroup = { id: CHAT_DIR, name: CHAT_NAME, main: true };
 
 const byTime = (a: ChatMessage, b: ChatMessage) => a.ts - b.ts || a.order - b.order;
+
+/** Group names match loosely: "x-insider" is X Insider. */
+const groupKey = (name: string) => normKey(name) || name.trim().toLowerCase();
 
 export class SquadStore {
 	bots: Bot[] = [];
@@ -247,8 +250,20 @@ export class SquadStore {
 	}
 
 	/**
-	 * Who is in a group. Bot Squad: every profile, then anyone else who spoke.
-	 * Other groups: whoever spoke there, profiles first.
+	 * Whether a profile belongs to a group: one its note lists under `groups`,
+	 * or Bot Squad when it lists none. Senders without a profile belong nowhere.
+	 */
+	isMember(bot: Bot, groupId: string): boolean {
+		const group = this.group(groupId);
+		if (!bot.path || !group) return false;
+		if (!bot.groups.length) return group.main;
+		const key = groupKey(group.name);
+		return bot.groups.some((name) => groupKey(name) === key);
+	}
+
+	/**
+	 * Who is in a group: profiles that belong to it or spoke there, then
+	 * anyone without a profile who spoke there.
 	 */
 	groupSenders(group: string): Bot[] {
 		const spoke = new Map<string, Bot>();
@@ -256,16 +271,21 @@ export class SquadStore {
 			const bot = this.botFor(m.sender);
 			if (!spoke.has(bot.id)) spoke.set(bot.id, bot);
 		}
-		const main = this.group(group)?.main ?? false;
-		const profiles = this.bots.filter((b) => main || spoke.has(b.id));
+		const profiles = this.bots.filter((b) => spoke.has(b.id) || this.isMember(b, group));
 		return [...profiles, ...[...spoke.values()].filter((b) => !b.path)];
 	}
 
-	/** Groups a bot has spoken in, the most recent first. */
+	/**
+	 * The groups a bot is listed in: where it spoke, the most recent first,
+	 * then the other groups it belongs to.
+	 */
 	groupsOf(botId: string): string[] {
 		const last = new Map<string, number>();
 		for (const m of this.messages()) if (this.botFor(m.sender).id === botId) last.set(m.group, m.ts);
-		return [...last.entries()].sort((a, b) => b[1] - a[1]).map(([group]) => group);
+		const spoke = [...last.entries()].sort((a, b) => b[1] - a[1]).map(([group]) => group);
+		const bot = this.bots.find((b) => b.id === botId);
+		const member = bot ? this.groups.filter((g) => !last.has(g.id) && this.isMember(bot, g.id)).map((g) => g.id) : [];
+		return [...spoke, ...member];
 	}
 
 	// ---- people ----------------------------------------------------------
@@ -286,6 +306,7 @@ export class SquadStore {
 				emoji: '',
 				status: 'unknown',
 				aliases: [],
+				groups: [],
 				path: null,
 				mtime: 0,
 				example: false,
@@ -293,6 +314,13 @@ export class SquadStore {
 			this.pseudoBots.set(key, pseudo);
 		}
 		return pseudo;
+	}
+
+	/** The profile with this name or alias, ignoring case, spaces and symbols. */
+	profileNamed(name: string): Bot | undefined {
+		const key = normKey(name);
+		if (!key) return undefined;
+		return this.bots.find((b) => normKey(b.name) === key || b.aliases.some((a) => normKey(a) === key));
 	}
 
 	isMe(sender: string, me: string): boolean {
@@ -470,11 +498,51 @@ export class SquadStore {
 		}
 	}
 
-	async createBot(name: string): Promise<string> {
+	get canCreateBots(): boolean {
+		return typeof this.source.createBot === 'function';
+	}
+
+	async createBot(name: string, details: NewBot = {}): Promise<string> {
 		if (!this.source.createBot) throw new Error('This data source is read-only');
-		const path = await this.source.createBot(name);
+		const path = await this.source.createBot(name, details);
 		this.selfWrites.set(path, Date.now());
 		return path;
+	}
+
+	/**
+	 * Makes a profile note for a chat sender. It lists the groups they spoke
+	 * in, so they stay out of the others' member lists.
+	 */
+	createProfile(bot: Bot): Promise<string> {
+		const spoke = new Set(this.groupsOf(bot.id));
+		const groups = this.groups.length > 1 ? this.groups.filter((g) => spoke.has(g.id)).map((g) => g.name) : [];
+		return this.createBot(bot.name, { groups });
+	}
+
+	get canEditGroups(): boolean {
+		return typeof this.source.setBotGroups === 'function';
+	}
+
+	/**
+	 * Makes a profile a member of these groups (ids). Names in its note of
+	 * groups that aren't there now are kept, in case the folder comes back.
+	 */
+	async setBotGroups(bot: Bot, groupIds: string[]): Promise<void> {
+		if (!this.source.setBotGroups) throw new Error('This data source is read-only');
+		const chosen = this.groups.filter((g) => groupIds.includes(g.id)).map((g) => g.name);
+		const known = new Set(this.groups.map((g) => groupKey(g.name)));
+		const next = [...chosen, ...bot.groups.filter((name) => !known.has(groupKey(name)))];
+		if (bot.path) this.selfWrites.set(bot.path, Date.now());
+		const previous = bot.groups;
+		bot.groups = next;
+		this.emit(new Set<DataKind>(['bots']));
+		try {
+			await this.source.setBotGroups(bot, next);
+		} catch (error) {
+			bot.groups = previous;
+			this.emit(new Set<DataKind>(['bots']));
+			throw error;
+		}
 	}
 
 	async addTask(title: string, owner: string, due: string | null): Promise<string> {

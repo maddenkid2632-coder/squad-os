@@ -6,8 +6,11 @@ let gradientId = 0;
 export function sparkline(parent: HTMLElement, values: number[], label: string, width = 120, height = 34): SVGSVGElement {
 	const svg = parent.createSvg('svg', {
 		cls: 'sq-spark',
-		attr: { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': label, preserveAspectRatio: 'none' },
+		attr: { viewBox: `0 0 ${width} ${height}`, role: 'img', preserveAspectRatio: 'none' },
 	});
+	// Named by <title>, not aria-label: Obsidian shows a tooltip for anything
+	// with an aria-label under the pointer, and its tooltip code fails on SVG.
+	svg.createSvg('title').textContent = label;
 	const max = Math.max(1, ...values);
 	const n = values.length;
 	const step = n > 1 ? width / (n - 1) : width;

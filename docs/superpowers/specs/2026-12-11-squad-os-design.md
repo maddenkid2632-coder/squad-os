@@ -75,16 +75,34 @@ next to Bot Squad.
   everyone who has spoken in the chosen group as a known sender, and offers
   unfamiliar one-off `Name:` lines as buttons instead of guessing, so lines
   such as `Note: …` stay inside messages.
+- Group membership (added in 0.1.4 so the X Insider bot isn't listed in Bot
+  Squad): a bot profile may list group names under `groups`; none means Bot
+  Squad, so profiles made before 0.1.4 keep their place. A group lists its
+  members plus anyone who spoke in it. Names, not folder paths, so the line
+  reads naturally in the note, at the cost of editing it after renaming a
+  group's folder. Names of groups that aren't there now are kept when the app
+  changes a bot's groups. Considered and dropped: a member list in each group's
+  folder (adding a bot would touch two notes) and membership from chat alone
+  (the 0.1.3 behaviour: a new bot with no messages yet showed only in Bot
+  Squad). The Bots app gained **Add bot** (name, role, emoji, groups; starts
+  on the group the Chat app showed last) and **Change groups**, and a profile
+  made for a chat sender lists the groups they spoke in.
 
 ## Verified
 
-Type check, 94 unit tests and lint in CI; manual run in Obsidian 1.15.1
+Type check, 105 unit tests and lint in CI; manual run in Obsidian 1.15.1
 desktop with mobile emulation at 390x844 (all screens, paste, task moves,
 long-press, swipe back, pull-down, swipe-up unlock, light theme). For 0.1.3:
 the X Insider folder made once and not recreated after deletion, the group
 switch (also with five groups and on a wide screen), pasting into X Insider
 with the name buttons, group labels on Home and in notifications, and a bot's
-"View messages" opening the group it last spoke in.
+"View messages" opening the group it last spoke in. For 0.1.4: Add bot (a
+taken name, no group picked, Return moving to the next field), the new bot in
+X Insider's member list and not Bot Squad's, Change groups both ways, a
+profile made from chat keeping the sender's groups, and the form with only
+Bot Squad (no Groups row, no `groups` line). Hovering a Bots sparkline no
+longer makes Obsidian's tooltip code throw: the chart is named by an SVG
+`<title>` instead of `aria-label`.
 
 ## Left open
 

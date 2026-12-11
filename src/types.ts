@@ -10,6 +10,8 @@ export interface Bot {
 	emoji: string;
 	status: string;
 	aliases: string[];
+	/** Names of the group chats the profile lists. None means Bot Squad. */
+	groups: string[];
 	/** Vault path of the profile note, or null for chat-only senders. */
 	path: string | null;
 	mtime: number;
@@ -56,6 +58,16 @@ export interface Task {
 	example: boolean;
 }
 
+/** What a new profile note starts with, besides the name. */
+export interface NewBot {
+	role?: string;
+	emoji?: string;
+	/** online, idle, busy or offline. Default: offline. */
+	status?: string;
+	/** Group names. Left out when empty, which means Bot Squad. */
+	groups?: string[];
+}
+
 /** A message ready to be written to a chat file. */
 export interface NewMessage {
 	date: string;
@@ -100,8 +112,10 @@ export interface DataSource {
 	createGroup?(name: string): Promise<ChatGroup>;
 	createTask?(title: string, owner: string, due: string | null): Promise<string>;
 	setBotStatus?(bot: Bot, status: string): Promise<void>;
-	/** Creates a profile note for a chat sender. Returns its path. */
-	createBot?(name: string): Promise<string>;
+	/** Creates a profile note. Returns its path. */
+	createBot?(name: string, details?: NewBot): Promise<string>;
+	/** Writes the names of the groups a profile belongs to. */
+	setBotGroups?(bot: Bot, groups: string[]): Promise<void>;
 	/** Optional extras the Markdown source can answer. */
 	isExample?(path: string): boolean;
 	dayInfo?(group: string, date: string): { mtime: number; ctime: number };
